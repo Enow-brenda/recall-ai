@@ -1,187 +1,125 @@
 import { useEffect, useState } from 'react'
-import type { AccountSummary, ProviderInfo } from '../../api/types'
-import { api, USE_MOCK_API } from '../../api/client'
+import type { ProviderInfo } from '../../api/types'
+import { api } from '../../api/client'
+import { useChat } from '../../context/ChatContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { Modal } from '../Modal'
+import { Spinner } from '../Controls'
+import { ToggleSwitch } from '../ToggleSwitch'
 
 interface ConnectedAccountsModalProps {
   open: boolean
   onClose: () => void
+  onAdd: () => void
   onManaged?: () => void
 }
 
-const PROVIDER_ICONS: Record<string, string> = {
-  gmail: 'mail',
-  whatsapp: 'chat',
-  slack: 'forum',
-  sms: 'sms',
-}
-
-export function ConnectedAccountsModal({ open, onClose, onManaged }: ConnectedAccountsModalProps) {
+export function ConnectedAccountsModal({ open, onClose, onAdd, onManaged }: ConnectedAccountsModalProps) {
+  const chat = useChat()
+  const { t } = usePreferences()
   const [providers, setProviders] = useState<ProviderInfo[]>([])
-  const [accounts, setAccounts] = useState<AccountSummary[]>([])
   const [syncing, setSyncing] = useState<string | null>(null)
-  const [connecting, setConnecting] = useState<string | null>(null)
-  const [syncResult, setSyncResult] = useState<Record<string, string>>({})
+  const [syncResult, setSyncResult] = useState<Record<string, 'ok' | 'error'>>({})
 
   useEffect(() => {
     if (!open) return
-    void Promise.all([api.accounts.providers(), api.accounts.list()]).then(
-      ([p, a]) => {
-        setProviders(p)
-        setAccounts(a)
-      },
-    )
-  }, [open])
+    void api.accounts.providers().then(setProviders)
+    onManaged?.()
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sync = async (accountId: string) => {
     setSyncing(accountId)
     try {
       await api.accounts.sync(accountId)
-      setSyncResult((prev) => ({
-        ...prev,
-        [accountId]: 'Sync started — new emails will appear shortly.',
-      }))
-    } catch (e) {
-      setSyncResult((prev) => ({
-        ...prev,
-        [accountId]: e instanceof Error ? e.message : 'Sync failed',
-      }))
+      setSyncResult((prev) => ({ ...prev, [accountId]: 'ok' }))
+    } catch {
+      setSyncResult((prev) => ({ ...prev, [accountId]: 'error' }))
     } finally {
       setSyncing(null)
     }
   }
 
-  const connect = async (provider: string) => {
-    setConnecting(provider)
-    if (USE_MOCK_API) {
-      await new Promise((r) => setTimeout(r, 900))
-      await api.accounts.connect(provider)
-      const [provs, accts] = await Promise.all([api.accounts.providers(), api.accounts.list()])
-      setProviders(provs)
-      setAccounts(accts)
-      onManaged?.()
-    } else {
-      const { redirect_url } = await api.accounts.connect(provider)
-      window.location.href = redirect_url
-    }
-    setConnecting(null)
-  }
-
-  const connectedFor = (key: string) => accounts.filter((a) => a.provider_key === key)
+  const upcoming = providers.filter((p) => !p.is_active)
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Connected Accounts"
-      icon="link"
+      title={t.accounts.title}
+      description={t.accounts.lede}
       footer={
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg border border-border px-4 py-2 text-label-md text-primary transition-colors hover:bg-surface-low"
-        >
-          Close
-        </button>
+        <>
+          <button type="button" onClick={onClose} className="flex h-[42px] items-center rounded-full px-[18px] text-[14px] font-medium text-muted hover:text-ink">
+            {t.accounts.done}
+          </button>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="flex h-[42px] items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+          >
+            <Icon name="add" size={16} />
+            {t.accounts.add}
+          </button>
+        </>
       }
     >
-      <ul className="space-y-3">
-        {providers.map((p) => {
-          const connected = connectedFor(p.key)
-          const busy = connecting === p.key
-          const icon = PROVIDER_ICONS[p.key] ?? 'link'
-          return (
-            <li key={p.key} className="overflow-hidden rounded-[8px] border border-border bg-surface">
-              <div
-                className={`flex items-center gap-3 p-3.5 transition-colors ${
-                  busy ? 'opacity-70' : ''
-                } ${p.is_active && !busy ? 'hover:bg-surface-low' : ''}`}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-high">
-                  <Icon name={icon} size={20} className="text-primary" />
+      <ul className="m-0 flex list-none flex-col p-0">
+        {chat.accounts.length === 0 && <li className="py-3 text-[14px] text-muted">{t.accounts.none}</li>}
+        {chat.accounts.map((acc) => (
+          <li key={acc.id} className="flex flex-col gap-2 border-t border-line py-3.5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface">
+                <Icon name="mail" size={18} />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-[14.5px] font-medium">{acc.account_identifier}</span>
+                <span className="truncate text-[12.5px] text-muted">
+                  {acc.display_label} · {acc.is_active ? t.accounts.active : t.accounts.pausedMeta}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-body-sm font-medium text-primary">{p.display_name}</p>
-                  <p className="truncate text-label-sm text-muted">
-                    {connected.length > 0
-                      ? `${connected.length} connected`
-                      : p.is_active
-                        ? 'Not connected'
-                        : 'Coming soon'}
-                  </p>
-                </div>
-                {!p.is_active ? (
-                  <span className="shrink-0 rounded-full bg-surface-low px-3 py-1 text-label-sm uppercase tracking-wider text-muted">
-                    Coming soon
-                  </span>
-                ) : busy ? (
-                  <span className="flex shrink-0 items-center gap-1.5 text-label-md text-accent">
-                    <Icon name="sync" size={14} className="animate-spin" /> Connecting
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void connect(p.key)}
-                    className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-label-md text-on-primary transition-colors hover:opacity-90"
-                  >
-                    <Icon
-                      name={connected.length > 0 ? 'add' : 'add_link'}
-                      size={14}
-                    />
-                    {connected.length > 0 ? 'Add account' : 'Connect'}
-                  </button>
-                )}
               </div>
-
-              {connected.length > 0 && (
-                <ul className="border-t border-border">
-                  {connected.map((acc) => (
-                    <li
-                      key={acc.id}
-                      className="border-b border-border last:border-b-0"
-                    >
-                      <div className="flex items-center gap-3 px-3.5 py-2.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-body-sm text-primary">{acc.display_label}</p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => sync(acc.id)}
-                          disabled={syncing !== null}
-                          className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-label-md text-primary transition-colors hover:bg-surface-high disabled:opacity-60"
-                        >
-                          {syncing === acc.id ? (
-                            <span className="flex items-center gap-1.5">
-                              <Icon name="sync" size={14} className="animate-spin" /> Syncing
-                            </span>
-                          ) : (
-                            <>
-                              <Icon name="sync" size={14} /> Sync
-                            </>
-                          )}
-                        </button>
-                        <span className="flex items-center gap-1 text-label-sm font-medium text-success">
-                          <Icon name="check_circle" size={15} filled /> Connected
-                        </span>
-                      </div>
-                      {syncResult[acc.id] && (
-                        <p className="px-3.5 pb-2.5 text-label-sm text-accent">
-                          {syncResult[acc.id]}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          )
-        })}
+              <button
+                type="button"
+                onClick={() => void sync(acc.id)}
+                disabled={syncing !== null}
+                className="flex h-[34px] items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface disabled:opacity-60"
+              >
+                {syncing === acc.id ? <Spinner size={14} /> : <Icon name="sync" size={15} />}
+                {syncing === acc.id ? t.accounts.syncing : t.accounts.sync}
+              </button>
+              <ToggleSwitch
+                checked={acc.is_active}
+                busy={chat.togglingAccountId === acc.id}
+                onChange={(v) => void chat.toggleAccount(acc.id, v)}
+                label={t.sidebar.toggle(acc.account_identifier)}
+              />
+            </div>
+            {syncResult[acc.id] && (
+              <p
+                className={`m-0 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] ${
+                  syncResult[acc.id] === 'ok' ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'
+                }`}
+              >
+                <Icon name={syncResult[acc.id] === 'ok' ? 'check' : 'error'} size={15} />
+                {syncResult[acc.id] === 'ok' ? t.accounts.syncStarted : t.accounts.syncFailed}
+              </p>
+            )}
+          </li>
+        ))}
       </ul>
-      <p className="mt-4 flex items-center gap-1.5 text-label-sm text-muted">
-        <Icon name="lock" size={14} />
-        Your credentials stay encrypted. Recall never posts to your accounts without action.
-      </p>
+
+      {upcoming.length > 0 && (
+        <div className="flex flex-col gap-2.5">
+          <span className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">{t.common.comingSoon}</span>
+          <div className="flex flex-wrap gap-2">
+            {upcoming.map((p) => (
+              <span key={p.key} className="rounded-full border border-dashed border-line-strong px-3 py-[7px] text-[13px] text-muted">
+                {p.display_name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
     </Modal>
   )
 }

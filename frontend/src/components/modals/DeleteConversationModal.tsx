@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
+import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
-import { Modal } from '../Modal'
+import { Spinner } from '../Controls'
 
 interface DeleteConversationModalProps {
   open: boolean
@@ -18,46 +20,57 @@ export function DeleteConversationModal({
   onConfirm,
   onClose,
 }: DeleteConversationModalProps) {
-  const title = conversationTitle ?? 'this conversation'
+  const { t } = usePreferences()
 
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, busy, onClose])
+
+  if (!open) return null
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Delete conversation?"
-      icon="delete"
-      footer={
-        <>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onClick={busy ? undefined : onClose}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="del-title"
+        aria-describedby="del-body"
+        className="flex w-full max-w-[440px] flex-col gap-4 rounded-3xl border border-line bg-raised p-7 text-ink"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft text-danger">
+          <Icon name="delete" size={22} />
+        </span>
+        <h2 id="del-title" className="m-0 text-[22px] font-semibold">{t.deleteChat.title}</h2>
+        <p id="del-body" className="m-0 text-[15px] leading-relaxed text-sub">{t.deleteChat.body}</p>
+        {conversationTitle && (
+          <div className="rounded-xl bg-surface px-3.5 py-3 text-[14px] font-medium">{conversationTitle}</div>
+        )}
+        {error && <p className="m-0 text-[13px] text-danger">{error}</p>}
+        <div className="flex justify-end gap-2.5 pt-1">
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="rounded-lg px-4 py-2 text-label-md text-primary transition-colors hover:bg-surface-low disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-[42px] items-center rounded-full border border-line-strong px-[18px] text-[14px] font-medium text-ink transition-colors hover:bg-surface disabled:opacity-60"
           >
-            Cancel
+            {t.deleteChat.keep}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="flex items-center justify-center gap-1.5 rounded-lg bg-danger px-4 py-2 text-label-md text-on-primary transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-[42px] items-center gap-2 rounded-full bg-danger px-5 text-[14px] font-semibold text-on-danger disabled:opacity-60"
           >
-            {busy ? (
-              <>
-                <Icon name="sync" size={15} className="animate-spin" /> Deleting…
-              </>
-            ) : (
-              'Delete'
-            )}
+            {busy && <Spinner size={15} />}
+            {busy ? t.deleteChat.deleting : t.deleteChat.confirm}
           </button>
-        </>
-      }
-    >
-      <p className="text-body-sm text-muted">
-        Delete “{title}”? This conversation and all its messages will be permanently removed.
-        This can't be undone.
-      </p>
-      {error && <p className="mt-3 text-label-md text-danger">{error}</p>}
-    </Modal>
+        </div>
+      </div>
+    </div>
   )
 }

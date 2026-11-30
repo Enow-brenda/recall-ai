@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ChatProvider } from './context/ChatContext'
+import { PreferencesProvider, usePreferences } from './context/PreferencesContext'
 import { UIProvider } from './context/UIContext'
 import { AppShell } from './layout/AppShell'
 import { FullScreenLoader } from './components/FullScreenLoader'
@@ -21,7 +22,8 @@ function AppRoutes() {
 
 function ProtectedApp() {
   const { user, loading } = useAuth()
-  if (loading) return <FullScreenLoader label="Waking up your memory…" />
+  const { t } = usePreferences()
+  if (loading) return <FullScreenLoader label={t.signin.waking} />
   if (!user) return <Navigate to="/" replace />
 
   return (
@@ -42,10 +44,12 @@ function ProtectedApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <PreferencesProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </PreferencesProvider>
   )
 }

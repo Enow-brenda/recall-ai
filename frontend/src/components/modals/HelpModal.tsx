@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { useAuth } from '../../context/AuthContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { Modal } from '../Modal'
+import { Spinner } from '../Controls'
 
 interface HelpModalProps {
   open: boolean
   onClose: () => void
 }
 
-const CHIPS = ['Bug report', 'Billing issue', 'Feature request', 'Something else']
+const field =
+  'h-11 rounded-xl border border-line-strong bg-raised px-3.5 text-[14.5px] text-ink outline-none transition-colors placeholder:text-muted focus:border-ink disabled:opacity-60'
 
 export function HelpModal({ open, onClose }: HelpModalProps) {
   const { user } = useAuth()
-  const [category, setCategory] = useState<string | null>(null)
+  const { t } = usePreferences()
+  const [category, setCategory] = useState(0)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
@@ -23,15 +27,15 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
 
   useEffect(() => {
     if (open) {
-      setCategory(null)
-      setName('')
+      setCategory(0)
+      setName(user?.name ?? '')
       setEmail(user?.primary_email ?? '')
       setMessage('')
       setBusy(false)
       setError(null)
       setSent(false)
     }
-  }, [open, user?.primary_email])
+  }, [open, user?.name, user?.primary_email])
 
   const canSend = message.trim().length > 0 && !busy
 
@@ -43,7 +47,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
       await api.support.send({
         name: name.trim(),
         email: email.trim(),
-        category: category ?? undefined,
+        category: t.help.chips[category],
         message: message.trim(),
       })
       setSent(true)
@@ -52,105 +56,73 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         onClose()
       }, 1800)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong — please try again.')
+      setError(e instanceof Error ? e.message : t.common.somethingWrong)
     } finally {
       setBusy(false)
     }
   }
 
-  const inputClass =
-    'w-full rounded-lg border border-border bg-card px-3 py-2 text-body-sm text-primary outline-none transition-colors placeholder:text-neutral focus:border-accent disabled:opacity-60'
-
   return (
-    <Modal open={open} onClose={onClose} title="How can we help?" icon="support_agent">
-      <p className="mb-4 text-body-sm text-muted">
-        Ask us anything about Recall. A real person replies within 24 hours.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {CHIPS.map((chip) => (
+    <Modal open={open} onClose={onClose} title={t.help.title} description={t.help.lede}>
+      <div role="radiogroup" aria-label={t.help.topic} className="flex flex-wrap gap-2">
+        {t.help.chips.map((chip, i) => (
           <button
             key={chip}
             type="button"
-            onClick={() => setCategory(chip)}
-            aria-pressed={category === chip}
-            className={`rounded-full border px-3 py-1.5 text-label-md transition-colors ${
-              category === chip
-                ? 'border-accent bg-accent-soft text-accent'
-                : 'border-border bg-surface text-primary hover:border-accent hover:text-accent'
+            role="radio"
+            aria-checked={category === i}
+            onClick={() => setCategory(i)}
+            className={`h-[34px] rounded-full border px-3.5 text-[13px] font-medium transition-colors ${
+              category === i ? 'border-inv bg-inv text-on-inv' : 'border-line-strong text-ink hover:bg-surface'
             }`}
           >
             {chip}
           </button>
         ))}
       </div>
-      <div className="mt-5 space-y-3 rounded-[8px] border border-border bg-surface p-3">
-        <div>
-          <label htmlFor="help-name" className="mb-1 block text-label-sm text-muted">
-            Name
-          </label>
-          <input
-            id="help-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Jane Doe"
-            disabled={busy}
-            className={inputClass}
-          />
+
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="help-name" className="text-[13px] font-medium">{t.help.name}</label>
+          <input id="help-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Doe" disabled={busy} className={field} />
         </div>
-        <div>
-          <label htmlFor="help-email" className="mb-1 block text-label-sm text-muted">
-            Email
-          </label>
-          <input
-            id="help-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            disabled={busy}
-            className={inputClass}
-          />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="help-email" className="text-[13px] font-medium">{t.help.email}</label>
+          <input id="help-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" disabled={busy} className={field} />
         </div>
-        <div>
-          <label htmlFor="help-message" className="mb-1 block text-label-sm text-muted">
-            How can we help?
-          </label>
-          <input
-            id="help-message"
-            type="text"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void send()
-            }}
-            placeholder="Describe your issue…"
-            disabled={busy}
-            className={inputClass}
-          />
-        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="help-message" className="text-[13px] font-medium">{t.help.message}</label>
+        <textarea
+          id="help-message"
+          rows={5}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={t.help.msgPh}
+          disabled={busy}
+          className={`${field} h-auto resize-y py-3`}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <span className="text-[12.5px] text-muted">{t.help.reply}</span>
         <button
           type="button"
           onClick={() => void send()}
           disabled={!canSend}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary py-2 text-label-md text-on-primary transition-colors hover:bg-primary-dim disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-[42px] items-center gap-2 rounded-full bg-inv px-5 text-[14px] font-medium text-on-inv transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? (
-            <>
-              <Icon name="sync" size={15} className="animate-spin" /> Sending…
-            </>
-          ) : (
-            'Send message'
-          )}
+          {busy && <Spinner size={15} />}
+          {busy ? t.help.sending : t.help.send}
         </button>
-        {error && <p className="text-center text-label-md text-danger">{error}</p>}
-        {sent && (
-          <p className="flex items-center justify-center gap-1.5 text-label-md text-success">
-            <Icon name="check_circle" size={15} filled />
-            Message sent — we'll get back to you within 24 hours.
-          </p>
-        )}
       </div>
+      {error && <p className="m-0 text-[13px] text-danger">{error}</p>}
+      {sent && (
+        <p className="m-0 flex items-center gap-1.5 rounded-xl bg-ok-soft px-3.5 py-2.5 text-[13px] text-ok">
+          <Icon name="check" size={15} />
+          {t.help.sent}
+        </p>
+      )}
     </Modal>
   )
 }

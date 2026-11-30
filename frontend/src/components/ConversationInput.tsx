@@ -1,18 +1,17 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { usePreferences } from '../context/PreferencesContext'
 import { Icon } from './Icon'
 
 interface ConversationInputProps {
   onSend: (content: string) => void
   disabled?: boolean
-  placeholder?: string
+  placeholder: string
+  footnote?: string
 }
 
-export function ConversationInput({
-  onSend,
-  disabled = false,
-  placeholder = 'Ask anything about your inbox…',
-}: ConversationInputProps) {
+export function ConversationInput({ onSend, disabled = false, placeholder, footnote }: ConversationInputProps) {
+  const { t } = usePreferences()
   const [value, setValue] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -40,16 +39,11 @@ export function ConversationInput({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[800px] px-4 pb-4 md:px-0">
-      <div className="flex items-end gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-1.5 shadow-card transition-all focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
-        <button
-          type="button"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-low hover:text-primary"
-          aria-label="Attach"
-        >
-          <Icon name="attach_file" size={20} />
-        </button>
+    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-2 px-4 pb-5 md:px-0">
+      <div className="flex items-end gap-2 rounded-[28px] border border-line-strong bg-raised py-1.5 pr-1.5 pl-5 transition-colors focus-within:border-ink">
+        <label htmlFor="chat-input" className="sr-only">{placeholder}</label>
         <textarea
+          id="chat-input"
           ref={textareaRef}
           value={value}
           onChange={(e) => {
@@ -59,25 +53,21 @@ export function ConversationInput({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           rows={1}
-          className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-body-md text-primary placeholder-neutral outline-none"
+          className="max-h-40 min-h-[42px] flex-1 resize-none bg-transparent py-[11px] text-[15px] text-ink outline-none placeholder:text-muted"
         />
         <button
           type="button"
           onClick={submit}
           disabled={!canSend}
-          aria-label="Send message"
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all ${
-            canSend
-              ? 'bg-accent text-on-accent shadow-card hover:bg-accent-hover'
-              : 'cursor-not-allowed bg-surface-low text-neutral'
+          aria-label={t.chat.send}
+          className={`flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full transition-colors ${
+            canSend ? 'bg-accent text-on-accent hover:bg-accent-hover' : 'cursor-not-allowed bg-surface text-muted'
           }`}
         >
           <Icon name="arrow_upward" size={20} />
         </button>
       </div>
-      <p className="mt-2 text-center text-label-sm text-muted">
-        Recall AI can make mistakes. Verify important information.
-      </p>
+      {footnote && <p className="m-0 text-center text-[12px] text-muted">{footnote}</p>}
     </div>
   )
 }

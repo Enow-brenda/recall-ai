@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import type { AccountSummary, ProviderInfo } from '../../api/types'
 import { api, USE_MOCK_API } from '../../api/client'
+import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { Modal } from '../Modal'
+import { Spinner } from '../Controls'
 
 interface AddAccountModalProps {
   open: boolean
@@ -12,9 +13,11 @@ interface AddAccountModalProps {
 }
 
 export function AddAccountModal({ open, onClose, onAdded }: AddAccountModalProps) {
+  const { t } = usePreferences()
   const [providers, setProviders] = useState<ProviderInfo[]>([])
   const [accounts, setAccounts] = useState<AccountSummary[]>([])
-  const [connecting, setConnecting] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -24,119 +27,98 @@ export function AddAccountModal({ open, onClose, onAdded }: AddAccountModalProps
       .then(([p, a]) => {
         setProviders(p)
         setAccounts(a)
+        setPicked(p.find((x) => x.is_active)?.key ?? null)
       })
       .finally(() => setLoading(false))
   }, [open])
 
-  const connect = async (provider: string) => {
-    setConnecting(provider)
-    if (USE_MOCK_API) {
-      await new Promise((r) => setTimeout(r, 900))
-      await api.accounts.connect(provider)
-      const accts = await api.accounts.list()
-      setAccounts(accts)
-      onAdded?.()
-    } else {
-      const { redirect_url } = await api.accounts.connect(provider)
-      window.location.href = redirect_url
+  const connect = async () => {
+    if (!picked) return
+    setConnecting(true)
+    try {
+      if (USE_MOCK_API) {
+        await new Promise((r) => setTimeout(r, 900))
+        await api.accounts.connect(picked)
+        setAccounts(await api.accounts.list())
+        onAdded?.()
+      } else {
+        const { redirect_url } = await api.accounts.connect(picked)
+        window.location.href = redirect_url
+      }
+    } finally {
+      setConnecting(false)
     }
-    setConnecting(null)
   }
 
-  const isConnected = (key: string) => accounts.some((a) => a.provider_key === key)
-  const providerIcon = (key: string) =>
-    key === 'gmail' ? 'mail' : key === 'whatsapp' ? 'chat' : key === 'slack' ? 'forum' : 'sms'
-
-  const onKeyDown =
-    (provider: string) => (e: KeyboardEvent<HTMLLIElement>) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        void connect(provider)
-      }
-    }
+  const connectedCount = (key: string) => accounts.filter((a) => a.provider_key === key).length
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Add a Memory Source"
-      icon="add"
+      title={t.addSource.title}
+      description={t.addSource.lede}
       footer={
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg border border-border px-4 py-2 text-label-md text-primary transition-colors hover:bg-surface-low"
-        >
-          Cancel
-        </button>
+        <>
+          <button type="button" onClick={onClose} className="flex h-[42px] items-center rounded-full px-[18px] text-[14px] font-medium text-muted hover:text-ink">
+            {t.common.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={() => void connect()}
+            disabled={!picked || connecting}
+            className="flex h-[42px] items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
+          >
+            {connecting && <Spinner size={15} />}
+            {connecting ? t.addSource.connecting : t.addSource.continue}
+          </button>
+        </>
       }
     >
-      <p className="mb-4 text-body-sm text-muted">
-        Connect a source so Recall can search across it. Tap a provider to begin.
-      </p>
-      <ul className="space-y-2.5">
-        {loading && (
-          <li className="flex h-24 flex-col items-center justify-center gap-2 rounded-[8px] border border-border text-muted">
-            <Icon name="sync" size={20} className="animate-spin text-accent" />
-            <span className="text-label-md">Loading sources…</span>
-          </li>
-        )}
-        {!loading &&
-          providers.map((p) => {
-          const busy = connecting === p.key
-          const connectable = p.is_active && !busy
-          return (
-            <li
-              key={p.key}
-              role={connectable ? 'button' : undefined}
-              tabIndex={connectable ? 0 : undefined}
-              onClick={connectable ? () => void connect(p.key) : undefined}
-              onKeyDown={connectable ? onKeyDown(p.key) : undefined}
-              className={`flex items-center gap-3 rounded-[8px] border border-border p-3 transition-colors ${
-                connectable ? 'cursor-pointer hover:border-accent hover:bg-surface' : ''
-              } ${busy ? 'cursor-wait opacity-70' : ''}`}
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-high">
-                <Icon name={providerIcon(p.key)} size={20} className="text-primary" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-body-sm font-medium text-primary">{p.display_name}</p>
-                <p className="text-label-sm text-muted">
-                  {isConnected(p.key) ? 'Connected' : p.is_active ? 'Available' : 'Coming soon'}
-                </p>
-              </div>
-              {!p.is_active && !isConnected(p.key) && (
-                <span className="shrink-0 rounded-full bg-surface-low px-3 py-1 text-label-sm uppercase tracking-wider text-muted">
-                  Soon
+      {loading ? (
+        <div className="flex h-28 items-center justify-center gap-2 text-[14px] text-muted">
+          <Spinner size={16} />
+          {t.addSource.loading}
+        </div>
+      ) : (
+        <div role="radiogroup" aria-label={t.addSource.title} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
+          {providers.map((p) => {
+            const on = picked === p.key
+            const count = connectedCount(p.key)
+            return (
+              <button
+                key={p.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                disabled={!p.is_active}
+                onClick={() => setPicked(p.key)}
+                className={`flex flex-col gap-2 rounded-2xl px-4 py-3.5 text-left text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
+                  on ? 'border-2 border-ink bg-raised' : 'border border-line bg-surface'
+                }`}
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="text-[15px] font-semibold">{p.display_name}</span>
+                  <span
+                    className={`box-border h-[18px] w-[18px] rounded-full ${on ? 'border-[6px] border-ink' : 'border-2 border-line-strong'}`}
+                  />
                 </span>
-              )}
-              {busy && (
-                <span className="flex shrink-0 items-center gap-1.5 text-label-md text-accent">
-                  <Icon name="sync" size={14} className="animate-spin" /> Connecting
+                <span
+                  className={`self-start rounded-full px-[9px] py-[3px] text-[11.5px] font-medium ${
+                    p.is_active ? 'bg-ok-soft text-ok' : 'text-muted'
+                  }`}
+                >
+                  {!p.is_active ? t.common.comingSoon : count > 0 ? `${t.common.connected} · ${count}` : t.common.available}
                 </span>
-              )}
-              {!busy && isConnected(p.key) && (
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="flex shrink-0 items-center gap-1 text-label-sm font-medium text-success">
-                    <Icon name="check_circle" size={15} filled /> Connected
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-label-md text-on-accent">
-                    <Icon name="add" size={14} /> Add another
-                  </span>
-                </span>
-              )}
-              {!busy && p.is_active && !isConnected(p.key) && (
-                <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-label-md text-on-accent">
-                  <Icon name="add" size={14} /> Connect
-                </span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      <p className="mt-4 flex items-center gap-1.5 text-label-sm text-muted">
-        <Icon name="lock" size={14} />
-        We only receive read access. You stay in control of what Recall can see.
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <p className="m-0 flex gap-2 text-[13px] leading-normal text-muted">
+        <Icon name="lock" size={15} className="mt-0.5 shrink-0" />
+        {t.addSource.privacy}
       </p>
     </Modal>
   )

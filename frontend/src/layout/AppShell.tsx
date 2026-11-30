@@ -3,19 +3,25 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
+import { usePreferences } from '../context/PreferencesContext'
 import { useUI } from '../context/UIContext'
 import type { Conversation } from '../api/types'
 import { Sidebar } from '../components/Sidebar'
+import { LanguageSwitch, ThemeToggle } from '../components/Controls'
 import { ConnectedAccountsModal } from '../components/modals/ConnectedAccountsModal'
 import { AddAccountModal } from '../components/modals/AddAccountModal'
 import { HelpModal } from '../components/modals/HelpModal'
 import { DeleteConversationModal } from '../components/modals/DeleteConversationModal'
 import { Icon } from '../components/Icon'
 
+const iconButton =
+  'flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full border border-line text-ink transition-colors hover:bg-surface'
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth()
   const chat = useChat()
   const ui = useUI()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -37,8 +43,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       await chat.deleteConversation(deletingConversation.id)
       if (deletingConversation.id === chat.activeConversationId) navigate('/chat')
       setDeletingConversation(null)
-    } catch (e) {
-      setDeleteError(e instanceof Error ? e.message : 'Failed to delete conversation. Please try again.')
+    } catch {
+      setDeleteError(t.deleteChat.failed)
     } finally {
       setDeleteBusy(false)
     }
@@ -55,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isSettings = location.pathname.startsWith('/settings')
   const activeConversation = chat.conversations.find((c) => c.id === chat.activeConversationId)
-  const title = isSettings ? 'Settings' : (activeConversation?.title ?? 'New chat')
+  const title = isSettings ? t.shell.settings : (activeConversation?.title ?? t.shell.newChat)
 
   const handleSelectConversation = (id: string) => {
     void chat.selectConversation(id)
@@ -63,99 +69,77 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-surface">
+    <div className="flex h-dvh flex-col overflow-hidden bg-page text-ink">
       <Sidebar
+        user={user}
         conversations={chat.conversations}
         activeConversationId={chat.activeConversationId ?? null}
         accounts={chat.accounts}
         togglingAccountId={chat.togglingAccountId}
         creatingConversation={chat.creatingConversation}
         selectingConversationId={chat.selectingConversationId}
-        onNewChat={() => void chat.newChat()}
+        settingsActive={isSettings}
+        onNewChat={() => {
+          void chat.newChat()
+          navigate('/chat')
+        }}
         onSelectConversation={handleSelectConversation}
         onDeleteConversation={(conv) => openDeleteConfirm(conv)}
         onToggleAccount={(id, checked) => void chat.toggleAccount(id, checked)}
         onOpenAccounts={() => ui.openModal('accounts')}
         onOpenSettings={() => navigate('/settings')}
         onOpenHelp={() => ui.openModal('help')}
+        onHome={() => navigate('/')}
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
       />
 
-      {/* Header: title left, theme + profile right */}
-      <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface/90 px-4 py-3 backdrop-blur md:ml-[300px]">
-        <div className="flex min-w-0 items-center gap-2">
+      <header className="z-20 flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-page px-4 py-3 md:ml-[288px] md:px-7">
+        <button type="button" onClick={() => setMenuOpen(true)} className={`${iconButton} md:hidden`} aria-label={t.shell.openMenu}>
+          <Icon name="menu" size={20} />
+        </button>
+        <h1 className="m-0 min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h1>
+        {!isSettings && (
           <button
             type="button"
-            onClick={() => setMenuOpen(true)}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-primary hover:bg-surface-low md:hidden"
-            aria-label="Open menu"
+            onClick={() => ui.openModal('add-account')}
+            className="hidden h-[38px] items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3.5 text-[13px] text-muted transition-colors hover:text-ink sm:flex"
           >
-            <Icon name="menu" size={22} />
+            <Icon name="add" size={15} />
+            {t.shell.addSource}
           </button>
-          <h1 className="truncate text-headline-sm font-semibold text-primary">{title}</h1>
-          {!isSettings && (
-            <button
-              type="button"
-              onClick={() => ui.openModal('add-account')}
-              className="hidden shrink-0 items-center gap-1 rounded-full border border-dashed border-border px-3 py-1 text-label-md text-muted transition-colors hover:border-accent hover:text-accent sm:flex"
-            >
-              <Icon name="add" size={14} /> Add source
-            </button>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        )}
+        <LanguageSwitch />
+        <ThemeToggle />
+        {!isSettings && activeConversation && (
           <button
             type="button"
-            onClick={ui.toggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-primary transition-colors hover:bg-surface-low"
-            aria-label={ui.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => openDeleteConfirm(activeConversation)}
+            className={`${iconButton} max-sm:hidden`}
+            aria-label={t.shell.deleteChat}
+            title={t.shell.deleteChat}
           >
-            <Icon name={ui.theme === 'dark' ? 'light_mode' : 'dark_mode'} size={20} />
+            <Icon name="delete" size={18} />
           </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            className="flex items-center gap-2 rounded-full p-0.5 pr-1 transition-colors hover:bg-surface-low sm:pr-2.5"
-            aria-label="Profile"
-          >
-            {user?.profile_picture_url ? (
-              <img
-                src={user.profile_picture_url}
-                alt=""
-                className="h-8 w-8 rounded-full object-cover"
-              />
-            ) : (
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-high text-body-sm font-medium text-primary">
-                {user?.name?.[0] ?? 'R'}
-              </span>
-            )}
-            <span className="hidden min-w-0 flex-col text-left leading-tight sm:flex">
-              <span className="truncate text-label-md text-primary">{user?.name}</span>
-              <span className="truncate text-label-sm text-muted">{user?.primary_email}</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger"
-            aria-label="Log out"
-            title="Log out"
-          >
-            <Icon name="logout" size={19} />
-          </button>
-        </div>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          className={`${iconButton} hover:text-danger`}
+          aria-label={t.common.logOut}
+          title={t.common.logOut}
+        >
+          <Icon name="logout" size={18} />
+        </button>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto md:ml-[300px]">{children}</main>
+      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto md:ml-[288px]">{children}</main>
 
       {ui.modal === 'accounts' && (
         <ConnectedAccountsModal
           open
           onClose={ui.closeModal}
+          onAdd={() => ui.openModal('add-account')}
           onManaged={() => void chat.refreshAccounts()}
         />
       )}

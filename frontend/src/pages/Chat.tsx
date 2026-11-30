@@ -1,21 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useChat } from '../context/ChatContext'
+import { usePreferences } from '../context/PreferencesContext'
 import { ChatMessage } from '../components/ChatMessage'
 import { ConversationInput } from '../components/ConversationInput'
 import { Icon } from '../components/Icon'
 import { BotAvatar } from '../components/Logo'
 
-const SUGGESTIONS = [
-  'What was the invoice amount from Safi Studio?',
-  'Did anyone share a flight itinerary this month?',
-  'Find documents mentioning the lease agreement',
-  'Summarize emails from Apex Legal',
-]
-
 export function Chat() {
   const { conversationId } = useParams()
   const chat = useChat()
+  const { t } = usePreferences()
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -24,9 +19,7 @@ export function Chat() {
     }
   }, [conversationId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const activeMessages = chat.activeConversationId
-    ? chat.messagesByConversation[chat.activeConversationId]
-    : null
+  const activeMessages = chat.activeConversationId ? chat.messagesByConversation[chat.activeConversationId] : null
   const isEmpty = !activeMessages || activeMessages.length === 0
 
   useEffect(() => {
@@ -36,78 +29,69 @@ export function Chat() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Message area */}
-      <div
-        ref={scrollRef}
-        className="hide-scrollbar flex-1 overflow-y-auto px-4 py-6 md:px-8"
-      >
-        <div className="mx-auto w-full max-w-[800px] space-y-6">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 md:px-7">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-[22px]">
           {chat.indexing ? (
             <IndexingState />
           ) : isEmpty ? (
             <EmptyState onSuggestion={(s) => void chat.sendMessage(s)} />
           ) : (
             <>
-              {activeMessages?.map((m) => (
-                <ChatMessage key={m.id} message={m} />
-              ))}
-              {chat.streaming && <PlaceholderBubble />}
+              {activeMessages?.map((m) => <ChatMessage key={m.id} message={m} />)}
+              {chat.streaming && <Thinking />}
             </>
           )}
         </div>
       </div>
 
-      {/* Input */}
-      <div className="border-t border-border bg-surface/95 backdrop-blur">
-        <ConversationInput onSend={(s) => void chat.sendMessage(s)} disabled={chat.streaming || chat.indexing} />
+      <div className="bg-page pt-2">
+        <ConversationInput
+          onSend={(s) => void chat.sendMessage(s)}
+          disabled={chat.streaming || chat.indexing}
+          placeholder={isEmpty ? t.chat.ask : t.chat.askFollowUp}
+          footnote={t.chat.disclaimer}
+        />
       </div>
     </div>
   )
 }
 
 function IndexingState() {
+  const { t } = usePreferences()
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-      <div className="relative">
-        <BotAvatar size={64} iconSize={32} />
-        <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-on-accent">
-          <Icon name="sync" size={14} className="animate-spin" />
-        </span>
+    <div className="flex min-h-[50vh] flex-col items-center justify-center gap-6 text-center">
+      <div className="flex w-full max-w-[560px] items-center gap-3.5 rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-left">
+        <span className="h-2 w-2 flex-none animate-pulse rounded-full bg-accent" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <span className="text-[13.5px] font-medium">{t.chat.indexingTitle}</span>
+          <div className="h-1 overflow-hidden rounded-full bg-line">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-ink" />
+          </div>
+        </div>
       </div>
-      <h2 className="mt-6 text-headline-md">Recall is indexing your inbox</h2>
-      <p className="mt-2 max-w-sm text-body-sm text-muted">
-        We're reading your emails, attachments, and links so you can ask anything.
-      </p>
-      <div className="mt-8 flex gap-1.5">
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent"
-            style={{ animationDelay: `${i * 0.12}s` }}
-          />
-        ))}
-      </div>
+      <p className="m-0 max-w-[420px] text-[15px] leading-relaxed text-sub">{t.chat.indexingBody}</p>
     </div>
   )
 }
 
 function EmptyState({ onSuggestion }: { onSuggestion: (s: string) => void }) {
+  const { t } = usePreferences()
   return (
-    <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">
-      <BotAvatar size={56} iconSize={28} />
-      <h2 className="mt-5 text-headline-md">What would you like to recall?</h2>
-      <p className="mt-1.5 text-body-sm text-muted">
-        Start typing or pick a suggestion below.
-      </p>
-      <div className="mt-7 flex max-w-lg flex-wrap items-center justify-center gap-2">
-        {SUGGESTIONS.map((s) => (
+    <div className="flex min-h-[55vh] flex-col items-center justify-center gap-7 text-center">
+      <h2 className="m-0 max-w-[760px] font-display text-[clamp(52px,6vw,88px)] leading-[0.9] font-normal text-balance">
+        {t.chat.hello}
+      </h2>
+      <p className="m-0 max-w-[520px] text-[16px] leading-relaxed text-sub">{t.chat.lede}</p>
+      <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-2.5">
+        {t.chat.suggestions.map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => onSuggestion(s)}
-            className="rounded-full border border-border bg-card px-3.5 py-1.5 text-label-md text-primary shadow-card transition-colors hover:border-accent hover:text-accent"
+            className="flex items-center justify-between gap-3 rounded-[14px] border border-line bg-raised px-4 py-3.5 text-left text-[14px] text-ink transition-colors hover:border-line-strong hover:bg-surface"
           >
             {s}
+            <Icon name="arrow_forward" size={16} className="shrink-0 text-muted" />
           </button>
         ))}
       </div>
@@ -115,24 +99,21 @@ function EmptyState({ onSuggestion }: { onSuggestion: (s: string) => void }) {
   )
 }
 
-function PlaceholderBubble() {
+function Thinking() {
+  const { t } = usePreferences()
   return (
-    <div className="flex gap-3">
-      <BotAvatar size={32} iconSize={18} />
-      <div className="flex-1 space-y-2">
-        <span className="text-label-sm uppercase tracking-wider text-muted">Recall is thinking</span>
-        <div className="rounded-lg border border-border bg-card px-4 py-3">
-          <span className="flex items-center gap-1">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-2 w-2 animate-bounce rounded-full bg-neutral"
-                style={{ animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
-          </span>
-        </div>
-      </div>
+    <div className="flex items-center gap-3.5">
+      <BotAvatar />
+      <span className="flex items-center gap-1.5 text-[14px] text-muted" role="status">
+        {t.chat.thinking}
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent"
+            style={{ animationDelay: `${i * 0.15}s` }}
+          />
+        ))}
+      </span>
     </div>
   )
 }

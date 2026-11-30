@@ -1,45 +1,68 @@
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
+import { usePreferences } from '../context/PreferencesContext'
 import { Icon } from './Icon'
 
 interface ModalProps {
   open: boolean
   onClose: () => void
   title: string
-  icon?: string
+  description?: string
   maxWidth?: string
+  role?: 'dialog' | 'alertdialog'
   children: ReactNode
   footer?: ReactNode
 }
 
-export function Modal({ open, onClose, title, icon, maxWidth = 'max-w-lg', children, footer }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  maxWidth = 'max-w-[560px]',
+  role = 'dialog',
+  children,
+  footer,
+}: ModalProps) {
+  const { t } = usePreferences()
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
   if (!open) return null
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onClick={onClose}>
       <div
-        className={`w-full ${maxWidth} max-h-[85vh] overflow-y-auto rounded-[8px] bg-card shadow-overlay`}
+        role={role}
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        className={`flex max-h-[88vh] w-full ${maxWidth} flex-col gap-[18px] overflow-y-auto rounded-3xl border border-line bg-raised p-7 text-ink`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            {icon && <Icon name={icon} size={20} className="text-accent" />}
-            <h2 className="text-headline-md">{title}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="modal-title" className="m-0 font-display text-[44px] leading-[0.9] font-normal">
+              {title}
+            </h2>
+            {description && <p className="m-0 text-[14px] text-sub">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded text-muted transition-colors hover:bg-surface-low hover:text-primary"
-            aria-label="Close"
+            aria-label={t.common.close}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-ink transition-colors hover:bg-surface"
           >
-            <Icon name="close" size={18} />
+            <Icon name="close" size={17} />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-3 border-t border-border px-6 py-4">{footer}</div>}
+        {children}
+        {footer && <div className="flex flex-wrap justify-end gap-2.5 pt-1.5">{footer}</div>}
       </div>
     </div>
   )
