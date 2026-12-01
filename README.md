@@ -17,101 +17,106 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 - **Usage gating & storage stats** — daily query quota per plan (free/pro) resetting at UTC, plus live counts of emails/attachments/links on the Settings page
 - **Smart weak-match handling** — greetings and queries with no relevant matches get honest responses instead of fabricated cited sources (tunable `SEARCH_MIN_SIMILARITY`)
 - **Contact form** — `POST /support` delivers the message to your inbox via Gmail SMTP (rate-limited)
-- **Mock API mode** — the frontend can run fully against fixture data for UI work without a backend
+- **Sample-data mode** — the web module can run on built-in sample data for UI work, no database or Google account needed
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic, psycopg3 |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2.x, Alembic, psycopg3; dependencies managed with uv |
 | Database | PostgreSQL with `pgvector` (HNSW cosine index) |
 | Embeddings | Google Gemini (`gemini-embedding-001`) |
 | Chat LLM | [OpenRouter](https://openrouter.ai) `openrouter/free` primary, Gemini fallback (fails over per model on daily quota) |
 | Auth | Google OAuth 2.0, JWT in an httpOnly same-site cookie |
 | Integrations | Gmail API, Gmail SMTP (support form) |
-| Frontend | React 19, Vite 8, TypeScript, Tailwind CSS 4, react-router; English and French |
-| Deploy | One service on a VPS: FastAPI serves `/api` and the built frontend, Caddy in front for HTTPS — see [docs/DEPLOY.md](docs/DEPLOY.md) |
+| Web module (`app/web`) | React 19, Vite 8, TypeScript, Tailwind CSS 4, react-router; English and French; every API response parsed into validated DTO classes |
+| Deploy | One FastAPI service on a VPS: `/api` and the web app at `/`, Caddy in front for HTTPS — see [docs/DEPLOY.md](docs/DEPLOY.md) |
 
-The complete database schema and the reasoning behind it live in [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md). The interactive API docs are at `/api/docs` while the backend runs.
+The complete database schema and the reasoning behind it live in [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md). The interactive API docs are at `/api/docs` while the app runs.
 
 ## Project Structure
 
-The backend is split by feature. Each feature folder holds its own table models,
-DTOs (what is shown to the user), repositories (all database access, through
-model objects), services (logic), controllers and routes.
+Recall is **one FastAPI project**. The only way into the app is the FastAPI
+server: the API lives under `/api` and the web module (React, in `app/web`) is
+built into `app/web/dist` and served at `/`.
+
+Every feature is a module holding its own table models, DTOs (what is shown to
+the user), repositories (all database access, through model objects), services,
+controllers and routes.
 
 ```
-recall/
-├── backend/
-│   ├── alembic/                  # migrations
-│   ├── scripts/seed_providers.py # creates providers and plans (safe to re-run)
-│   └── app/
-│       ├── main.py               # createApp(): /api routers + frontend serving
-│       ├── core/                 # Settings, Database class, ModelBase, ApiResponseDto,
-│       │                         # errors, Gemini client, FrontendServer, models registry
-│       └── modules/
-│           ├── auth/             # Google OAuth, sessions, current-user dependency
-│           │   ├── controllers/  dto/  routes/  services/
-│           │   ├── constants.py
-│           │   └── dependencies.py
-│           ├── users/            # User, Plan; profile, stats, quota, deletion
-│           │   └── models/  dto/  repositories/  services/  controllers/  routes/
-│           ├── accounts/         # Provider, ConnectedAccount, OAuthCredentials
-│           ├── mail/             # Email, Attachment, Link; Gmail sync, embeddings, text extraction
-│           ├── chat/             # Conversation, Message; search, LLM, answers with sources
-│           └── support/          # contact form (SMTP, rate limit)
-├── frontend/
-│   └── src/
-│       ├── api/                  # typed client (+ sample data for UI work)
-│       ├── components/           # shared UI, landing animations, dialogs
-│       ├── context/              # auth, chat, preferences (theme + language), dialogs
-│       ├── i18n/                 # English and French copy, legal pages
-│       ├── layout/  pages/
-├── deploy/                       # Caddyfile, systemd unit, deploy.sh
-└── docs/                         # DEPLOY.md, ARCHITECTURE.md, DATABASE_DESIGN.md, API.md
+recall-ai/
+├── pyproject.toml, uv.lock     # Python dependencies (uv only)
+├── alembic/  alembic.ini       # migrations
+├── scripts/seed_providers.py   # creates providers and plans (safe to re-run)
+├── app/
+│   ├── main.py                 # createApp(): /api routers + the web app at /
+│   ├── core/                   # Settings, Database class, ModelBase, ApiResponseDto,
+│   │                           # errors, Gemini client, WebServer, models registry
+│   ├── modules/
+│   │   ├── auth/               # Google OAuth, sessions, current-user dependency
+│   │   ├── users/              # User, Plan; profile, stats, quota, deletion
+│   │   ├── accounts/           # Provider, ConnectedAccount, OAuthCredentials
+│   │   ├── mail/               # Email, Attachment, Link; Gmail sync, embeddings, text extraction
+│   │   ├── chat/               # Conversation, Message; search, LLM, answers with sources
+│   │   └── support/            # contact form (SMTP, rate limit)
+│   │       (each: models/ dto/ repositories/ services/ controllers/ routes/ as needed)
+│   └── web/                    # the web module (React + Vite), built to app/web/dist
+│       └── src/
+│           ├── api/            # client, json.ts (validation), dto/ (one class per API object),
+│           │                   # mock/ (sample data in the server's JSON shape)
+│           ├── components/  context/  i18n/  layout/  pages/
+├── deploy/                     # Caddyfile, systemd unit, deploy.sh
+└── docs/                       # DEPLOY.md, ARCHITECTURE.md, DATABASE_DESIGN.md, API.md
 ```
 
 **Code conventions:** classes `PascalCase`, functions and methods `camelCase`,
 database tables and columns `snake_case`, constants `ALL_CAPS`. Everything stored
 in the database has a model; reads and writes go through model objects, never raw
-dicts. JSON field names in the API stay `snake_case` (they mirror the columns).
+dicts. API JSON stays `snake_case` (it mirrors the columns); the web module turns
+it into DTO objects with `camelCase` properties at the edge (`DtoClass.fromJson`),
+checking every field, and sends requests as DTO objects (`toJson`). Raw JSON never
+reaches a component, and links that are not `http(s)` are dropped.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11+ and [uv](https://docs.astral.sh/uv/)
+- [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for you)
 - Node.js 20+
 - PostgreSQL with the `pgvector` extension (for a quick local one:
   `podman run -d -p 5432:5432 -e POSTGRES_PASSWORD=recall -e POSTGRES_USER=recall pgvector/pgvector:pg17`)
 - A [Gemini API key](https://aistudio.google.com/apikey)
 - A Google Cloud OAuth client (Web application) with the Gmail API enabled and the
-  redirect URI `http://localhost:5173/api/auth/callback`
+  redirect URI `http://localhost:8000/api/auth/callback`
 
-### 1. Backend
+### 1. Python app (managed by uv)
+
+Python dependencies live only in `pyproject.toml`, pinned exactly in `uv.lock`.
+uv creates `.venv/` and installs Python 3.12 if needed. Use `uv add <package>`
+to add a dependency, never pip.
 
 ```bash
-cd backend
-uv sync
+uv sync                       # from the repo root
 cp .env.example .env          # fill it in; every setting is explained there
 uv run alembic upgrade head
 uv run python scripts/seed_providers.py
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-### 2. Frontend
+### 2. Web module
 
 ```bash
-cd frontend
+cd app/web
 npm install
-npm run dev                   # http://localhost:5173 — /api is proxied to port 8000
+npm run dev        # rebuilds app/web/dist on every save
 ```
 
-Set `VITE_USE_MOCK_API=true` in `frontend/.env.local` to work on the UI with
-sample data and no backend.
+Then open **http://localhost:8000** (served by FastAPI) and refresh after a
+change. There is no separate web server: the app is only ever served by FastAPI.
 
-Production build + lint: `npm run build` and `npm run lint`. When `frontend/dist`
-exists, the backend also serves the app itself at http://localhost:8000.
+Set `VITE_USE_MOCK_API=true` in `app/web/.env.local` to use the sample data
+instead of the API. Production build + checks: `npm run build`, `npm run lint`.
 
 ## API Overview
 
@@ -139,7 +144,7 @@ Updates are `./deploy/deploy.sh dev`.
 - [x] Phase 2 — Chat pipeline: attachment/link extraction, LLM answers with source cards, conversation persistence, usage gating, multi-provider LLM (OpenRouter + Gemini fallback)
 - [x] Phase 3 — Frontend: chat UI with conversation sidebar, connected-accounts management, Settings (usage/storage stats), pricing
 - [x] Redesign — black/white/orange UI, English and French, new logo, landing animations
-- [x] Single service — FastAPI serves API and frontend; VPS deploy files; feature-module backend
+- [x] Single service — one FastAPI project serving the API and the web module (`app/web`); typed DTOs on both sides; uv; VPS deploy files
 - [ ] Next — background worker and real-time Gmail sync, Telegram, important-mail alerts, unsubscribe
 
 ## License

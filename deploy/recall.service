@@ -1,9 +1,9 @@
-# systemd service for the Recall app (API + built frontend).
+# systemd service for Recall (FastAPI serving the API and the web module).
 # Install: sudo cp deploy/recall.service /etc/systemd/system/
 #          sudo systemctl daemon-reload && sudo systemctl enable --now recall
 
 [Unit]
-Description=Recall (FastAPI serving API and frontend)
+Description=Recall (FastAPI: API and web module)
 After=network-online.target postgresql.service
 Wants=network-online.target
 
@@ -11,9 +11,10 @@ Wants=network-online.target
 Type=simple
 User=recall
 Group=recall
-WorkingDirectory=/srv/recall/app/backend
-EnvironmentFile=/srv/recall/app/backend/.env
-ExecStart=/srv/recall/app/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips 127.0.0.1
+WorkingDirectory=/srv/recall/app
+EnvironmentFile=/srv/recall/app/.env
+# uv is installed for the recall user by the official installer (~/.local/bin).
+ExecStart=/srv/recall/.local/bin/uv run --frozen --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=always
 RestartSec=3
 

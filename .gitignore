@@ -1,0 +1,27 @@
+# ---- Python (FastAPI app, managed by uv) ----
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Web module (app/web, React + Vite) ----
+app/web/node_modules/
+app/web/dist/
+app/web/*.local
+*.log
+npm-debug.log*
+
+# ---- Editors and OS ----
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
+.~lock.*#
+
+# ---- Local tooling ----
+.claude/

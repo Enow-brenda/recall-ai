@@ -12,18 +12,18 @@ git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo "==> Building frontend"
-cd "$APP_DIR/frontend"
+echo "==> Building web module (app/web)"
+cd "$APP_DIR/app/web"
 npm ci
 npm run build
 
-echo "==> Installing backend packages"
-cd "$APP_DIR/backend"
-uv sync --frozen
+echo "==> Installing Python packages (uv)"
+cd "$APP_DIR"
+uv sync --frozen --no-dev
 
 echo "==> Migrating database"
-.venv/bin/alembic upgrade head
-.venv/bin/python scripts/seed_providers.py
+uv run --frozen --no-sync alembic upgrade head
+uv run --frozen --no-sync python scripts/seed_providers.py
 
 echo "==> Restarting"
 sudo systemctl restart recall

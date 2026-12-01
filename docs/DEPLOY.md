@@ -1,12 +1,12 @@
 # Deploying Recall on a VPS
 
-Recall runs as **one service**: FastAPI serves the API under `/api` and the built
-React app for every other path. Caddy sits in front for HTTPS.
+Recall runs as **one service**: FastAPI serves the API under `/api` and the web
+module (`app/web`, built to `app/web/dist`) for every other path. Caddy sits in front for HTTPS.
 
 ```
 browser ──HTTPS──▶ Caddy (recall.cod-alchemists.dev) ──▶ uvicorn 127.0.0.1:8000
                                                           ├─ /api/*  → API
-                                                          └─ /*      → frontend/dist
+                                                          └─ /*      → app/web/dist
 ```
 
 These steps assume Ubuntu 24.04 and a DNS **A record** for
@@ -18,7 +18,7 @@ unless noted.
 ```bash
 sudo apt update
 sudo apt install -y git curl postgresql postgresql-16-pgvector debian-keyring debian-archive-keyring apt-transport-https
-# Node.js 22 (frontend build)
+# Node.js 22 (to build the web module)
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
 # Caddy
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
@@ -45,7 +45,7 @@ git clone https://github.com/Enow-brenda/recall-ai.git /srv/recall/app
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Then, still as `recall`, create `/srv/recall/app/backend/.env` from `backend/.env.example`:
+Then, still as `recall`, create `/srv/recall/app/.env` from `.env.example`:
 
 - `ENVIRONMENT=production`
 - `PUBLIC_URL=https://recall.cod-alchemists.dev`
@@ -95,15 +95,15 @@ Logs: `journalctl -u recall -f`
 ## Local development
 
 ```bash
-# terminal 1 — database (any Postgres with pgvector), then:
-cd backend && uv sync && cp .env.example .env   # PUBLIC_URL=http://localhost:5173
+# terminal 1 — a Postgres with pgvector running, then from the repo root:
+uv sync && cp .env.example .env          # PUBLIC_URL=http://localhost:8000
 uv run alembic upgrade head && uv run python scripts/seed_providers.py
 uv run uvicorn app.main:app --reload --port 8000
 
-# terminal 2
-cd frontend && npm install && npm run dev   # real API by default; VITE_USE_MOCK_API=true for sample data
+# terminal 2 — rebuild the web module on every save
+cd app/web && npm install && npm run dev
 ```
 
-Open http://localhost:5173. Vite forwards `/api` to FastAPI, so sign-in and
-cookies behave like production. For Google sign-in locally, add
-`http://localhost:5173/api/auth/callback` as a redirect URI too.
+Open http://localhost:8000 — FastAPI serves both the app and the API, exactly
+like production. For Google sign-in locally, add
+`http://localhost:8000/api/auth/callback` as a redirect URI on the OAuth client.
