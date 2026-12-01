@@ -48,7 +48,7 @@ controllers and routes.
 recall-ai/
 ├── pyproject.toml, uv.lock     # Python dependencies (uv only)
 ├── alembic/  alembic.ini       # migrations
-├── scripts/seed_providers.py   # creates providers and plans (safe to re-run)
+├── scripts/seedProviders.py   # creates providers and plans (safe to re-run)
 ├── app/
 │   ├── main.py                 # createApp(): /api routers + the web app at /
 │   ├── core/                   # Settings, Database class, ModelBase, ApiResponseDto,
@@ -100,7 +100,7 @@ to add a dependency, never pip.
 uv sync                       # from the repo root
 cp .env.example .env          # fill it in; every setting is explained there
 uv run alembic upgrade head
-uv run python scripts/seed_providers.py
+uv run python scripts/seedProviders.py
 uv run uvicorn app.main:app --reload --port 8000
 ```
 

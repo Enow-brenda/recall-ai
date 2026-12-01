@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from alembic import context
 
 from app.core.config import settings
-from app.core.models_registry import metadata
+from app.core.modelsRegistry import metadata
 
 
 config = context.config

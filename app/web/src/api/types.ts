@@ -1,7 +1,7 @@
-import type { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from './dto/account_dto'
-import type { ChatMessageDto, ChatRequestDto, ChatResponseDto, ConversationDto, CreateConversationDto } from './dto/chat_dto'
-import type { SupportRequestDto } from './dto/support_dto'
-import type { DeleteAccountDto, UsageStatsDto, UserProfileDto } from './dto/user_dto'
+import type { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
+import type { ChatMessageDto, ChatRequestDto, ChatResponseDto, ConversationDto, CreateConversationDto } from './dto/chatDto'
+import type { SupportRequestDto } from './dto/supportDto'
+import type { DeleteAccountDto, UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 /**
  * Everything the web app can ask the API. Inputs and outputs are DTO objects;

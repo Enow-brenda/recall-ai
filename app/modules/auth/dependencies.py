@@ -3,10 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.core.database import getSession
 from app.core.exceptions import AuthenticationError
-from app.modules.auth.services.session_service import SessionService
+from app.modules.auth.services.sessionService import SessionService
 from app.modules.users.models.user import User
-from app.modules.users.repositories.user_repository import UserRepository
-from app.modules.users.services.usage_service import UsageService
+from app.modules.users.repositories.userRepository import UserRepository
+from app.modules.users.services.usageService import UsageService
 
 
 def getCurrentUser(request: Request, session: Session = Depends(getSession)) -> User:

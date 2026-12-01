@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import type { UserProfileDto } from '../api/dto/user_dto'
+import type { UserProfileDto } from '../api/dto/userDto'
 import { api, USE_MOCK_API } from '../api/client'
 
 interface AuthContextValue {

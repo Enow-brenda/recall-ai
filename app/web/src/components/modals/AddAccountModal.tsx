@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AccountSummaryDto, ProviderInfoDto } from '../../api/dto/account_dto'
+import type { AccountSummaryDto, ProviderInfoDto } from '../../api/dto/accountDto'
 import { api, USE_MOCK_API } from '../../api/client'
 import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'

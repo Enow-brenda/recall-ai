@@ -23,7 +23,7 @@ uv sync --frozen --no-dev
 
 echo "==> Migrating database"
 uv run --frozen --no-sync alembic upgrade head
-uv run --frozen --no-sync python scripts/seed_providers.py
+uv run --frozen --no-sync python scripts/seedProviders.py
 
 echo "==> Restarting"
 sudo systemctl restart recall

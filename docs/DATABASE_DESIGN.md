@@ -35,7 +35,7 @@ one.
    search returns in single-digit milliseconds. A dedicated vector DB would add
    operational cost and a second failure domain for zero benefit.
 4. **Escape hatch exists.** If scale ever demands it, embeddings are portable:
-   move to any pgvector-compatible host or swap `search_service.py` to an
+   move to any pgvector-compatible host or swap `searchService.py` to an
    external store — business logic never touches vectors directly.
 
 ### Capacity math (free tier sanity check)
@@ -369,4 +369,4 @@ search, conversation persistence, multi-account, daily quota gating, live usage
 - **Multi-provider future:** WhatsApp/SMS rows reuse ConnectedAccount with
   `account_identifier` = phone number; no structural change.
 - **If scale demands:** move embeddings to a dedicated store behind
-  `search_service.py`; schema unchanged for everything else.
+  `searchService.py`; schema unchanged for everything else.

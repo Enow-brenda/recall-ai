@@ -1,9 +1,9 @@
 import type { Api } from '../types'
 import { readList } from '../json'
-import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/account_dto'
-import { ChatMessageDto, ChatResponseDto, ConversationDto } from '../dto/chat_dto'
-import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/user_dto'
-import type { ChatMessage, Conversation } from './wire_types'
+import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
+import { ChatMessageDto, ChatResponseDto, ConversationDto } from '../dto/chatDto'
+import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
+import type { ChatMessage, Conversation } from './wireTypes'
 import {
   MOCK_ACCOUNTS,
   MOCK_ASSISTANT_REPLIES,

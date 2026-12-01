@@ -1,18 +1,18 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import app.core.models_registry  # noqa: F401  (registers every table model)
+import app.core.modelsRegistry  # noqa: F401  (registers every table model)
 from app.core.config import API_PREFIX, settings
-from app.core.dto.api_response_dto import ApiResponseDto
-from app.core.exception_handlers import registerExceptionHandlers
-from app.core.web_server import WebServer
+from app.core.dto.apiResponseDto import ApiResponseDto
+from app.core.exceptionHandlers import registerExceptionHandlers
+from app.core.webServer import WebServer
 from app.core.logging import setupLogging
-from app.modules.accounts.routes.accounts_routes import accountsRouter
-from app.modules.auth.routes.auth_routes import authRouter
-from app.modules.chat.routes.chat_routes import chatRouter
-from app.modules.chat.routes.conversation_routes import conversationsRouter
-from app.modules.support.routes.support_routes import supportRouter
-from app.modules.users.routes.user_routes import usersRouter
+from app.modules.accounts.routes.accountsRoutes import accountsRouter
+from app.modules.auth.routes.authRoutes import authRouter
+from app.modules.chat.routes.chatRoutes import chatRouter
+from app.modules.chat.routes.conversationRoutes import conversationsRouter
+from app.modules.support.routes.supportRoutes import supportRouter
+from app.modules.users.routes.userRoutes import usersRouter
 
 TAGS_METADATA = [
     {"name": "Users", "description": "The signed-in user's profile, stats and account deletion"},

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
-import { SupportRequestDto } from '../../api/dto/support_dto'
+import { SupportRequestDto } from '../../api/dto/supportDto'
 import { useAuth } from '../../context/AuthContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'

@@ -9,8 +9,8 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
-import type { AccountSummaryDto } from '../api/dto/account_dto'
-import { ChatMessageDto, ChatRequestDto, ConversationDto, CreateConversationDto } from '../api/dto/chat_dto'
+import type { AccountSummaryDto } from '../api/dto/accountDto'
+import { ChatMessageDto, ChatRequestDto, ConversationDto, CreateConversationDto } from '../api/dto/chatDto'
 import { api } from '../api/client'
 
 interface ChatState {

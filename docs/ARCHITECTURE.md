@@ -129,7 +129,7 @@ check_quota ──> get_or_create conversation ──> store user turn
       └──> increment_usage (only if a real, sourced answer was produced)
 ```
 
-### 4.1 Search (`services/search_service.py`)
+### 4.1 Search (`services/searchService.py`)
 
 One 1536-dim metric space over two pgvector columns:
 
@@ -153,7 +153,7 @@ Lowering the value makes matching more permissive.
 `_is_small_talk` (regex-clean + keyword/phrase sets) catches greetings, thanks,
 "ok", etc. — canned `SMALL_TALK_REPLY`, no search, no LLM call, no quota charge.
 
-### 4.4 LLM generation (`services/llm_service.py`)
+### 4.4 LLM generation (`services/llmService.py`)
 
 Generation (chat answers + query rewriting) is a **provider chain**:
 

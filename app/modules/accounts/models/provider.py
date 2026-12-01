@@ -6,7 +6,7 @@ from sqlalchemy import DateTime, Enum, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import ModelBase
-from app.core.enum_values import enumValues
+from app.core.enumValues import enumValues
 
 
 class AuthType(str, enum.Enum):

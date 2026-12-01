@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ProviderInfoDto } from '../../api/dto/account_dto'
+import type { ProviderInfoDto } from '../../api/dto/accountDto'
 import { api } from '../../api/client'
 import { useChat } from '../../context/ChatContext'
 import { usePreferences } from '../../context/PreferencesContext'

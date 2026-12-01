@@ -10,8 +10,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import ModelBase
-from app.core.enum_values import enumValues
-from app.modules.chat.dto.source_dto import SourceDto
+from app.core.enumValues import enumValues
+from app.modules.chat.dto.sourceDto import SourceDto
 from app.modules.mail.models.email import EMBEDDING_DIMENSION
 
 logger = logging.getLogger(__name__)

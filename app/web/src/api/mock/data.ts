@@ -6,7 +6,7 @@ import type {
   Source,
   UsageStats,
   UserProfile,
-} from './wire_types'
+} from './wireTypes'
 
 export interface AssistantReply {
   content: string

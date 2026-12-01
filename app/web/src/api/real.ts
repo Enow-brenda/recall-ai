@@ -1,10 +1,10 @@
 import type { Api } from './types'
 import { API_BASE } from './config'
 import { ApiContractError, readList } from './json'
-import { ApiResponseDto, parseNothing } from './dto/api_response_dto'
-import { AccountSummaryDto, ConnectProviderDto, ConnectRedirectDto, ProviderInfoDto } from './dto/account_dto'
-import { ChatMessageDto, ChatResponseDto, ConversationDto } from './dto/chat_dto'
-import { UsageStatsDto, UserProfileDto } from './dto/user_dto'
+import { ApiResponseDto, parseNothing } from './dto/apiResponseDto'
+import { AccountSummaryDto, ConnectProviderDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
+import { ChatMessageDto, ChatResponseDto, ConversationDto } from './dto/chatDto'
+import { UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 const NETWORK_ERROR_STATUS = 0
 

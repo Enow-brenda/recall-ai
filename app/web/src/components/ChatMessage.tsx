@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ComponentPropsWithoutRef } from 'react'
 import Markdown from 'react-markdown'
-import type { ChatMessageDto, SourceDto } from '../api/dto/chat_dto'
+import type { ChatMessageDto, SourceDto } from '../api/dto/chatDto'
 import { usePreferences } from '../context/PreferencesContext'
 import { BotAvatar } from './Logo'
 import { Icon } from './Icon'

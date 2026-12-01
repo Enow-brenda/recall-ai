@@ -97,7 +97,7 @@ Logs: `journalctl -u recall -f`
 ```bash
 # terminal 1 — a Postgres with pgvector running, then from the repo root:
 uv sync && cp .env.example .env          # PUBLIC_URL=http://localhost:8000
-uv run alembic upgrade head && uv run python scripts/seed_providers.py
+uv run alembic upgrade head && uv run python scripts/seedProviders.py
 uv run uvicorn app.main:app --reload --port 8000
 
 # terminal 2 — rebuild the web module on every save
