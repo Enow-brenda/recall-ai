@@ -8,6 +8,7 @@ import type { LegalKind } from '../i18n/legal'
 import { Logo } from '../components/Logo'
 import { LanguageSwitch, ThemeToggle } from '../components/Controls'
 import { SiteFooter } from '../components/landing/SiteFooter'
+import { PAGE_CONTAINER } from '../layout/pageContainer'
 
 export function Legal({ kind }: { kind: LegalKind }) {
   const { lang, t } = usePreferences()
@@ -26,7 +27,7 @@ export function Legal({ kind }: { kind: LegalKind }) {
   return (
     <div className="min-h-screen bg-page text-ink">
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8">
+        <div className={`${PAGE_CONTAINER} flex flex-wrap items-center justify-between gap-4 py-4`}>
           <Link to="/" className="text-ink no-underline">
             <Logo size={34} />
           </Link>

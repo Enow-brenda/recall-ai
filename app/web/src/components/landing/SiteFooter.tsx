@@ -2,10 +2,11 @@ import { Link } from 'react-router-dom'
 import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { LogoMark, Seal } from '../Logo'
+import { PAGE_CONTAINER } from '../../layout/pageContainer'
 
 export const SITE_DOMAIN = 'recall.cod-alchemists.dev'
 
-const container = 'mx-auto max-w-[1200px] px-4 sm:px-8'
+const container = PAGE_CONTAINER
 const linkClass = 'text-[14px] text-[#d2d2d7] no-underline transition-colors hover:text-white'
 
 // The footer is dark in both themes, so it uses fixed colors instead of tokens.

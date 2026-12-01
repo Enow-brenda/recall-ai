@@ -12,12 +12,13 @@ import { LanguageSwitch, Spinner, ThemeToggle } from '../components/Controls'
 import { HeroEnvelope } from '../components/landing/HeroEnvelope'
 import { FeatureLetters } from '../components/landing/FeatureLetters'
 import { PhoneSteps } from '../components/landing/PhoneSteps'
+import { PAGE_CONTAINER } from '../layout/pageContainer'
 import { SiteFooter } from '../components/landing/SiteFooter'
 
 const SOURCES = ['Gmail', 'Outlook', 'Telegram', 'WhatsApp', 'IMAP']
 
 const sectionTitle = 'm-0 font-display text-[clamp(48px,6vw,84px)] leading-[0.9] font-normal'
-const container = 'mx-auto max-w-[1200px] px-4 sm:px-8'
+const container = PAGE_CONTAINER
 const field =
   'h-[46px] rounded-xl border border-line-strong bg-raised px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-muted focus:border-ink'
 

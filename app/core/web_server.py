@@ -11,6 +11,8 @@ from app.core.exception_handlers import failureResponse
 logger = logging.getLogger(__name__)
 
 INDEX_FILE = "index.html"
+# index.html names the current hashed bundles, so browsers must re-check it after every build.
+NO_CACHE_HEADERS = {"Cache-Control": "no-cache"}
 ASSETS_DIR = "assets"
 NOT_FOUND_STATUS = 404
 
@@ -43,7 +45,9 @@ class WebServer:
         def serveWebApp(path: str):
             if path == API_PREFIX.strip("/") or path.startswith(f"{API_PREFIX.strip('/')}/"):
                 return failureResponse(NOT_FOUND_STATUS, "Not Found")
-            return FileResponse(self.resolve(path))
+            file = self.resolve(path)
+            headers = NO_CACHE_HEADERS if file.name == INDEX_FILE else None
+            return FileResponse(file, headers=headers)
 
     def resolve(self, path: str) -> Path:
         """The requested build file, or index.html for app routes."""
