@@ -3,9 +3,8 @@ from logging.config import fileConfig
 from sqlalchemy import create_engine
 from alembic import context
 
-from app.config import settings
-from app.db.connector import Base
-from app.db import models
+from app.core.config import settings
+from app.core.models_registry import metadata
 
 
 config = context.config
@@ -14,7 +13,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 
-target_metadata = Base.metadata
+target_metadata = metadata
 
 
 def run_migrations_offline() -> None:

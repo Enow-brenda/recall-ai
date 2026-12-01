@@ -1,0 +1,12 @@
+# Caddy gets and renews the HTTPS certificate for the domain automatically.
+# Install to /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+
+recall.cod-alchemists.dev {
+	encode zstd gzip
+
+	# Vite gives built files content hashes, so they can be cached for a year.
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+	# FastAPI serves both the API (/api/*) and the React app.
+	reverse_proxy 127.0.0.1:8000
+}

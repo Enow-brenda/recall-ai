@@ -9,12 +9,15 @@ import { Landing } from './pages/Landing'
 import { Chat } from './pages/Chat'
 import { Settings } from './pages/Settings'
 import { AuthCallback } from './pages/AuthCallback'
+import { Legal } from './pages/Legal'
 
 function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/privacy" element={<Legal kind="privacy" />} />
+      <Route path="/terms" element={<Legal kind="terms" />} />
       <Route path="/*" element={<ProtectedApp />} />
     </Routes>
   )

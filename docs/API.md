@@ -1,5 +1,7 @@
 # Recall — API Reference
 
+> **Out of date (December 2026):** the backend now lives in feature modules (`app/modules/<feature>/`), every endpoint is under `/api`, and one FastAPI service serves the API and the frontend from the same domain — no Netlify, no `APP_ORIGIN`, no cross-site cookies. See the README's *Project Structure* and [DEPLOY.md](DEPLOY.md). The flows described below are otherwise unchanged.
+
 Base URL: `http://localhost:8000` (dev). Interactive spec lives at
 `/docs` (Swagger) — this page is the human summary.
 

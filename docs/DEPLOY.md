@@ -1,0 +1,109 @@
+# Deploying Recall on a VPS
+
+Recall runs as **one service**: FastAPI serves the API under `/api` and the built
+React app for every other path. Caddy sits in front for HTTPS.
+
+```
+browser ──HTTPS──▶ Caddy (recall.cod-alchemists.dev) ──▶ uvicorn 127.0.0.1:8000
+                                                          ├─ /api/*  → API
+                                                          └─ /*      → frontend/dist
+```
+
+These steps assume Ubuntu 24.04 and a DNS **A record** for
+`recall.cod-alchemists.dev` pointing at the VPS. Commands run as a sudo user
+unless noted.
+
+## 1. System packages
+
+```bash
+sudo apt update
+sudo apt install -y git curl postgresql postgresql-16-pgvector debian-keyring debian-archive-keyring apt-transport-https
+# Node.js 22 (frontend build)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
+# Caddy
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update && sudo apt install -y caddy
+```
+
+## 2. Database
+
+```bash
+sudo -u postgres psql -c "CREATE USER recall WITH PASSWORD 'CHOOSE-A-PASSWORD';"
+sudo -u postgres psql -c "CREATE DATABASE recall OWNER recall;"
+sudo -u postgres psql -d recall -c "CREATE EXTENSION IF NOT EXISTS vector;"
+```
+
+Back it up regularly, for example a nightly `pg_dump recall | gzip > /var/backups/recall-$(date +%F).sql.gz`.
+
+## 3. App user and code
+
+```bash
+sudo useradd --system --create-home --home-dir /srv/recall --shell /bin/bash recall
+sudo -iu recall
+git clone https://github.com/Enow-brenda/recall-ai.git /srv/recall/app
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Then, still as `recall`, create `/srv/recall/app/backend/.env` from `backend/.env.example`:
+
+- `ENVIRONMENT=production`
+- `PUBLIC_URL=https://recall.cod-alchemists.dev`
+- `DATABASE_URL=postgresql+psycopg://recall:CHOOSE-A-PASSWORD@127.0.0.1:5432/recall`
+- `JWT_SECRET`, `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, SMTP settings
+
+## 4. Google OAuth
+
+In the Google Cloud console, on the OAuth client, add the authorized redirect URI:
+
+```
+https://recall.cod-alchemists.dev/api/auth/callback
+```
+
+Also set the consent screen's home page, privacy policy and terms links to
+`https://recall.cod-alchemists.dev`, `/privacy` and `/terms`.
+
+## 5. First build, service and HTTPS
+
+```bash
+# as recall
+cd /srv/recall/app && ./deploy/deploy.sh dev    # builds, migrates, seeds; the restart step needs the service below
+
+# as your sudo user
+sudo cp /srv/recall/app/deploy/recall.service /etc/systemd/system/recall.service
+sudo systemctl daemon-reload && sudo systemctl enable --now recall
+sudo cp /srv/recall/app/deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+```
+
+Let the `recall` user restart its own service without a password:
+
+```bash
+echo 'recall ALL=(root) NOPASSWD: /usr/bin/systemctl restart recall' | sudo tee /etc/sudoers.d/recall
+```
+
+Check: `curl https://recall.cod-alchemists.dev/api/health`
+
+## 6. Updating
+
+```bash
+sudo -iu recall
+cd /srv/recall/app && ./deploy/deploy.sh dev
+```
+
+Logs: `journalctl -u recall -f`
+
+## Local development
+
+```bash
+# terminal 1 — database (any Postgres with pgvector), then:
+cd backend && uv sync && cp .env.example .env   # PUBLIC_URL=http://localhost:5173
+uv run alembic upgrade head && uv run python scripts/seed_providers.py
+uv run uvicorn app.main:app --reload --port 8000
+
+# terminal 2
+cd frontend && npm install && npm run dev   # real API by default; VITE_USE_MOCK_API=true for sample data
+```
+
+Open http://localhost:5173. Vite forwards `/api` to FastAPI, so sign-in and
+cookies behave like production. For Google sign-in locally, add
+`http://localhost:5173/api/auth/callback` as a redirect URI too.

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { LogoMark, Seal } from '../Logo'
@@ -15,21 +16,21 @@ export function SiteFooter({ onStart }: { onStart: () => void }) {
     {
       title: t.landing.footProduct,
       links: [
-        { label: t.landing.navFeatures, href: '#features' },
-        { label: t.landing.navHow, href: '#how' },
-        { label: t.landing.navSecurity, href: '#security' },
-        { label: t.landing.navPricing, href: '#pricing' },
+        { label: t.landing.navFeatures, href: '/#features' },
+        { label: t.landing.navHow, href: '/#how' },
+        { label: t.landing.navSecurity, href: '/#security' },
+        { label: t.landing.navPricing, href: '/#pricing' },
       ],
     },
     {
       title: t.landing.footSupport,
-      links: [{ label: t.landing.footContact, href: '#contact' }],
+      links: [{ label: t.landing.footContact, href: '/#contact' }],
     },
     {
       title: t.landing.footLegal,
       links: [
-        { label: t.landing.privacy, href: '#top' },
-        { label: t.landing.terms, href: '#top' },
+        { label: t.landing.privacy, href: '/privacy' },
+        { label: t.landing.terms, href: '/terms' },
       ],
     },
   ]
@@ -83,11 +84,17 @@ export function SiteFooter({ onStart }: { onStart: () => void }) {
           {columns.map((col) => (
             <nav key={col.title} aria-label={col.title} className="flex flex-col gap-3.5">
               <span className="font-mono text-[11.5px] tracking-[0.1em] text-[#6e6e73] uppercase">{col.title}</span>
-              {col.links.map((l) => (
-                <a key={l.label} href={l.href} className={linkClass}>
-                  {l.label}
-                </a>
-              ))}
+              {col.links.map((l) =>
+                l.href.includes('#') ? (
+                  <a key={l.label} href={l.href} className={linkClass}>
+                    {l.label}
+                  </a>
+                ) : (
+                  <Link key={l.label} to={l.href} className={linkClass}>
+                    {l.label}
+                  </Link>
+                ),
+              )}
             </nav>
           ))}
         </div>
@@ -109,13 +116,14 @@ export function SiteFooter({ onStart }: { onStart: () => void }) {
             © 2026 Recall · {t.landing.footMadeBy}
           </span>
           <span className="font-mono text-[12.5px] text-[#6e6e73]">{SITE_DOMAIN}</span>
-          <a
-            href="#top"
-            className="flex items-center gap-1.5 text-[#d2d2d7] no-underline transition-colors hover:text-white"
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-1.5 text-[#d2d2d7] transition-colors hover:text-white"
           >
             {t.landing.footTop}
             <Icon name="arrow_upward" size={15} />
-          </a>
+          </button>
         </div>
       </div>
     </footer>

@@ -1,55 +1,67 @@
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers.auth_controller import router as auth_router 
+import app.core.models_registry  # noqa: F401  (registers every table model)
+from app.core.config import API_PREFIX, settings
+from app.core.dto.api_response_dto import ApiResponseDto
+from app.core.exception_handlers import registerExceptionHandlers
+from app.core.frontend import FrontendServer
+from app.core.logging import setupLogging
+from app.modules.accounts.routes.accounts_routes import accountsRouter
+from app.modules.auth.routes.auth_routes import authRouter
+from app.modules.chat.routes.chat_routes import chatRouter
+from app.modules.chat.routes.conversation_routes import conversationsRouter
+from app.modules.support.routes.support_routes import supportRouter
+from app.modules.users.routes.user_routes import usersRouter
 
-from app.config import settings
-from app.core.exception_handlers import register_exception_handlers
-from app.core.logging import setup_logging
-
-from app.routers.accounts_controller import router as accounts_router
-from app.routers.conversations_controller import router as conversations_router
-from app.routers.search_controller import router as search_router
-from app.routers.support_controller import router as support_router
-from app.routers.user_controller import router as user_controller_router
-
-setup_logging()
-
-tags_metadata = [
-    {"name": "Users", "description": "Operations related to user management"},
-    {"name": "Auth", "description": "Operations related to authentication mostly gmail authentication for now"},
-    {"name": "Accounts", "description": "Connected accounts, providers and connections"},
+TAGS_METADATA = [
+    {"name": "Users", "description": "The signed-in user's profile, stats and account deletion"},
+    {"name": "Auth", "description": "Google sign-in and sessions"},
+    {"name": "Accounts", "description": "Connected inboxes and providers"},
     {"name": "Conversations", "description": "Conversation listing, creation and history"},
-    {"name": "Chat", "description": "Send a message and get a cited answer"},
+    {"name": "Chat", "description": "Send a question and get a cited answer"},
+    {"name": "Support", "description": "Contact form"},
 ]
-app = FastAPI(title=settings.app_name, openapi_tags=tags_metadata, version=settings.app_version)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-register_exception_handlers(app)
+MODULE_ROUTERS = [usersRouter, authRouter, accountsRouter, conversationsRouter, chatRouter, supportRouter]
 
 
-@app.get("/health")
-def health() -> dict:
-    return {"status": "ok", "app": settings.app_name, "environment": settings.environment}
+def createApp() -> FastAPI:
+    setupLogging()
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        openapi_tags=TAGS_METADATA,
+        docs_url=f"{API_PREFIX}/docs",
+        redoc_url=None,
+        swagger_ui_oauth2_redirect_url=f"{API_PREFIX}/docs/oauth2-redirect",
+        openapi_url=f"{API_PREFIX}/openapi.json",
+    )
+
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    registerExceptionHandlers(app)
+
+    api = APIRouter(prefix=API_PREFIX)
+
+    @api.get("/health", tags=["Health"])
+    def health():
+        return ApiResponseDto.ok({"app": settings.app_name, "environment": settings.environment})
+
+    for router in MODULE_ROUTERS:
+        api.include_router(router)
+    app.include_router(api)
+
+    # Last, so the catch-all page route never shadows an API route.
+    FrontendServer(settings.frontend_dist).mount(app)
+    return app
 
 
-
-# Include the routers from controller modules
-app.include_router(user_controller_router, prefix="/users", tags=["Users"])
-         
-app.include_router(auth_router, prefix="/auth", tags=["Auth"])
-
-app.include_router(accounts_router, prefix="/accounts", tags=["Accounts"]) 
-
-app.include_router(conversations_router, prefix="/conversations", tags=["Conversations"])
-
-app.include_router(search_router, tags=["Chat"])
-
-app.include_router(support_router) 
+app = createApp()

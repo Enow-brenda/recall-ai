@@ -23,147 +23,124 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.11, FastAPI, SQLAlchemy 2.x, Alembic, psycopg3 |
-| Database | PostgreSQL ([Neon](https://neon.tech)) with `pgvector` (HNSW cosine index) |
+| Backend | Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic, psycopg3 |
+| Database | PostgreSQL with `pgvector` (HNSW cosine index) |
 | Embeddings | Google Gemini (`gemini-embedding-001`) |
-| Chat LLM | [OpenRouter](https://openrouter.ai) `openrouter/free` primary, Gemini fallback (auto-fails-over per model on daily quota) |
-| Auth | Google OAuth 2.0, JWT signed httpOnly cookie |
-| Integrations | Gmail API, Gmail SMTP (support dispatcher) |
-| Frontend | React 19, Vite 8, TypeScript, Tailwind CSS 4, react-router |
-| Deploy | Frontend on Netlify (SPA redirects), backend self-hosted |
+| Chat LLM | [OpenRouter](https://openrouter.ai) `openrouter/free` primary, Gemini fallback (fails over per model on daily quota) |
+| Auth | Google OAuth 2.0, JWT in an httpOnly same-site cookie |
+| Integrations | Gmail API, Gmail SMTP (support form) |
+| Frontend | React 19, Vite 8, TypeScript, Tailwind CSS 4, react-router; English and French |
+| Deploy | One service on a VPS: FastAPI serves `/api` and the built frontend, Caddy in front for HTTPS — see [docs/DEPLOY.md](docs/DEPLOY.md) |
 
-The complete database schema and the reasoning behind every design decision live in [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md). For how the pieces fit together, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); for the interactive spec, open `/docs` while the backend runs, or reference [docs/API.md](docs/API.md).
+The complete database schema and the reasoning behind it live in [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md). The interactive API docs are at `/api/docs` while the backend runs.
 
 ## Project Structure
+
+The backend is split by feature. Each feature folder holds its own table models,
+DTOs (what is shown to the user), repositories (all database access, through
+model objects), services (logic), controllers and routes.
 
 ```
 recall/
 ├── backend/
-│   ├── alembic/            # migrations + migration config
-│   ├── scripts/
-│   │   └── seed_providers.py   # seeds Provider/Plan rows (first run only)
-│   ├── app/
-│   │   ├── config.py       # pydantic-settings env loading
-│   │   ├── main.py         # FastAPI app, CORS, exception handlers
-│   │   ├── core/           # logging, exceptions, auth middleware, usage guard
-│   │   ├── db/             # engine/session factory + SQLAlchemy models
-│   │   ├── routers/        # HTTP endpoints (auth, accounts, conversations, chat, support, users)
-│   │   ├── schemas/        # Pydantic request/response models
-│   │   └── services/       # business logic (gmail, embedding, llm, search,
-│   │                       # attachment, conversation, auth, provider, support, user)
-│   ├── requirements.txt
-│   └── pyproject.toml      # tooling + pinned deps (uv.lock)
-└── frontend/               # React + Vite UI
-    ├── src/api/            # typed API client + mock fixtures
-    ├── src/components/     # chat, sidebar, modals
-    ├── src/context/        # auth/chat state
-    ├── src/layout/         # app shell
-    └── src/pages/          # Landing, AuthCallback, Chat, Settings
+│   ├── alembic/                  # migrations
+│   ├── scripts/seed_providers.py # creates providers and plans (safe to re-run)
+│   └── app/
+│       ├── main.py               # createApp(): /api routers + frontend serving
+│       ├── core/                 # Settings, Database class, ModelBase, ApiResponseDto,
+│       │                         # errors, Gemini client, FrontendServer, models registry
+│       └── modules/
+│           ├── auth/             # Google OAuth, sessions, current-user dependency
+│           │   ├── controllers/  dto/  routes/  services/
+│           │   ├── constants.py
+│           │   └── dependencies.py
+│           ├── users/            # User, Plan; profile, stats, quota, deletion
+│           │   └── models/  dto/  repositories/  services/  controllers/  routes/
+│           ├── accounts/         # Provider, ConnectedAccount, OAuthCredentials
+│           ├── mail/             # Email, Attachment, Link; Gmail sync, embeddings, text extraction
+│           ├── chat/             # Conversation, Message; search, LLM, answers with sources
+│           └── support/          # contact form (SMTP, rate limit)
+├── frontend/
+│   └── src/
+│       ├── api/                  # typed client (+ sample data for UI work)
+│       ├── components/           # shared UI, landing animations, dialogs
+│       ├── context/              # auth, chat, preferences (theme + language), dialogs
+│       ├── i18n/                 # English and French copy, legal pages
+│       ├── layout/  pages/
+├── deploy/                       # Caddyfile, systemd unit, deploy.sh
+└── docs/                         # DEPLOY.md, ARCHITECTURE.md, DATABASE_DESIGN.md, API.md
 ```
+
+**Code conventions:** classes `PascalCase`, functions and methods `camelCase`,
+database tables and columns `snake_case`, constants `ALL_CAPS`. Everything stored
+in the database has a model; reads and writes go through model objects, never raw
+dicts. JSON field names in the API stay `snake_case` (they mirror the columns).
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11+
-- Node.js 20+ (frontend)
-- A [Neon](https://neon.tech) project with `pgvector` enabled (free tier works)
-- A [Gemini API key](https://aistudio.google.com/apikey) — required; embeddings always use Gemini
-- A Google Cloud project with the **Gmail API** enabled and an OAuth 2.0 Client ID (Web application), redirect URI `http://localhost:8000/auth/callback`
-- Optional: an [OpenRouter](https://openrouter.ai/keys) key for free chat generation (email signup, no card)
+- Python 3.11+ and [uv](https://docs.astral.sh/uv/)
+- Node.js 20+
+- PostgreSQL with the `pgvector` extension (for a quick local one:
+  `podman run -d -p 5432:5432 -e POSTGRES_PASSWORD=recall -e POSTGRES_USER=recall pgvector/pgvector:pg17`)
+- A [Gemini API key](https://aistudio.google.com/apikey)
+- A Google Cloud OAuth client (Web application) with the Gmail API enabled and the
+  redirect URI `http://localhost:5173/api/auth/callback`
 
 ### 1. Backend
 
 ```bash
 cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1        # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-# or, if you use uv:  uv sync
+uv sync
+cp .env.example .env          # fill it in; every setting is explained there
+uv run alembic upgrade head
+uv run python scripts/seed_providers.py
+uv run uvicorn app.main:app --reload --port 8000
 ```
-
-Copy `.env.example` to `.env` and fill it in:
-
-| Variable | Required | Notes |
-|---|---|---|
-| `DATABASE_URL` | yes | Neon connection string — prefer the **direct** ("Primary", no `-pooler`) host: `postgresql+psycopg://...` |
-| `GEMINI_API_KEY` | yes | Google AI Studio key (embeddings + chat fallback) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | yes | Google Cloud OAuth client |
-| `OAUTH_REDIRECT_URI` | yes | `http://localhost:8000/auth/callback` |
-| `JWT_SECRET` | yes | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `APP_ORIGIN` | yes | Where Google returns after sign-in (`http://localhost:5173/auth/callback` locally) |
-| `ENVIRONMENT` | no | `dev` default; set `production` on the deployed API — the session cookie becomes `SameSite=None; Secure` so the frontend (Netlify) can send it cross-site to the API host (Render). Force with `AUTH_COOKIE_SECURE` / `AUTH_COOKIE_SAMESITE` if needed. |
-| `OPENROUTER_API_KEY` | no | Free chat generation; leave empty to stay on Gemini |
-| `OPENROUTER_BASE_URL` / `OPENROUTER_MODEL` | no | Defaults to `openrouter.ai/api/v1` / `openrouter/free` |
-| `LLM_PROVIDER` | no | `auto` (OpenRouter only if key set) \| `gemini` \| `openrouter` |
-| `SEARCH_MIN_SIMILARITY` | no | Relevance gate (0.30 default); lower = more permissive |
-| `SMTP_*` / `SUPPORT_RECIPIENT` | no | Gmail app password to deliver support-form submissions |
-| `ENVIRONMENT` | no | `dev` by default |
-
-Apply migrations and seed the registry (once):
-
-```bash
-alembic upgrade head
-python scripts/seed_providers.py
-```
-
-Run the server:
-
-```bash
-uvicorn app.main:app --reload        # or: uv run uvicorn app.main:app --reload
-```
-
-Interactive API docs: http://127.0.0.1:8000/docs.
 
 ### 2. Frontend
 
 ```bash
 cd frontend
 npm install
+npm run dev                   # http://localhost:5173 — /api is proxied to port 8000
 ```
 
-Create `.env.local`:
+Set `VITE_USE_MOCK_API=true` in `frontend/.env.local` to work on the UI with
+sample data and no backend.
 
-```
-VITE_API_URL=http://localhost:8000
-VITE_USE_MOCK_API=false        # true to run against fixture data without a backend
-```
-
-Run in dev:
-
-```bash
-npm run dev      # http://localhost:5173
-```
-
-Production build + lint:
-
-```bash
-npm run build
-npm run lint
-```
+Production build + lint: `npm run build` and `npm run lint`. When `frontend/dist`
+exists, the backend also serves the app itself at http://localhost:8000.
 
 ## API Overview
 
-Base path | Endpoints | Purpose
+All endpoints live under `/api`.
+
+| Base path | Endpoints | Purpose |
 |---|---|---|
-| `/health` | GET | Liveness + app/env |
-| `/auth` | GET `/login`, GET `/callback`, POST `/logout`, GET `/me` | Google OAuth sign-in/sign-up, session |
-| `/accounts` | GET `""`, GET `/providers`, POST `/connect`, POST `/{id}/sync`, PATCH `/{id}/toggle` | Manage connected Gmail accounts; sync runs in the background after the response |
-| `/conversations` | GET `/`, POST, GET `/{id}`, DELETE `/{id}` | Chat history CRUD |
-| `/chat` | POST | Ask a question → grounded answer with sources |
-| `/users` | GET `/me`, GET `/me/stats`, DELETE `/me` | Identity + live usage/storage statistics |
-| `/support` | POST | Rate-limited contact form → email |
+| `/api/health` | GET | Liveness + app/env |
+| `/api/auth` | GET `/login`, GET `/callback`, POST `/logout`, GET `/me` | Google sign-in/sign-up, session |
+| `/api/accounts` | GET `""`, GET `/providers`, POST `/connect`, POST `/{id}/sync`, PATCH `/{id}/toggle` | Connected Gmail accounts; sync runs in the background after the response |
+| `/api/conversations` | GET, POST, GET `/{id}`, DELETE `/{id}` | Chat history |
+| `/api/chat` | POST | Ask a question → grounded answer with sources |
+| `/api/users` | GET `/me`, GET `/me/stats`, DELETE `/me` | Profile, usage and storage stats, account deletion |
+| `/api/support` | POST | Rate-limited contact form → email |
 
 ## Deployment
 
-The frontend deploys automatically to Netlify from this repo (`netlify.toml` runs `npm ci && npm run build` and ships `frontend/dist` with SPA redirects to `index.html`). The FastAPI backend runs as your own service and must be reachable from the browser — set `VITE_API_URL` at build time and allow the frontend origin in the backend's `CORS_ORIGINS` / `APP_ORIGIN`.
+See [docs/DEPLOY.md](docs/DEPLOY.md): one VPS, PostgreSQL + pgvector, the
+`recall` systemd service and Caddy for HTTPS at `recall.cod-alchemists.dev`.
+Updates are `./deploy/deploy.sh dev`.
 
 ## Status
 
 - [x] Phase 1 — Foundation: Neon + `pgvector`, schema/migrations, Google OAuth (login + connect flow), Gmail sync, embeddings, semantic search
 - [x] Phase 2 — Chat pipeline: attachment/link extraction, LLM answers with source cards, conversation persistence, usage gating, multi-provider LLM (OpenRouter + Gemini fallback)
 - [x] Phase 3 — Frontend: chat UI with conversation sidebar, connected-accounts management, Settings (usage/storage stats), pricing
-- [ ] Next — host the backend, event/calendar extraction, WhatsApp/SMS/Slack providers
+- [x] Redesign — black/white/orange UI, English and French, new logo, landing animations
+- [x] Single service — FastAPI serves API and frontend; VPS deploy files; feature-module backend
+- [ ] Next — background worker and real-time Gmail sync, Telegram, important-mail alerts, unsubscribe
 
 ## License
 

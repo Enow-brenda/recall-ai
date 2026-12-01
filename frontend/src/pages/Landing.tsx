@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { api, USE_MOCK_API } from '../api/client'
+import { LOGIN_URL } from '../api/config'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { Icon } from '../components/Icon'
@@ -27,6 +28,12 @@ export function Landing() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+  const location = useLocation()
+
+  // Footer links from other pages land on /#section: scroll to it.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  }, [location.hash])
 
   // Mock mode is always "signed in"; keep the landing page reachable there.
   if (!USE_MOCK_API && !loading && isAuthenticated) return <Navigate to="/chat" replace />
@@ -35,8 +42,7 @@ export function Landing() {
     if (USE_MOCK_API) {
       navigate('/auth/callback')
     } else {
-      const base = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000'
-      window.location.href = `${base}/auth/login`
+      window.location.href = LOGIN_URL
     }
   }
 

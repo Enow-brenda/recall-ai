@@ -39,3 +39,18 @@ class InvalidRequestError(AppError):
 class QuotaExceededError(AppError):
     status_code = 429
     message = "Daily query limit reached"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    message = "Too many requests — please try again later."
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    message = "Service unavailable"
+
+
+class BadGatewayError(AppError):
+    status_code = 502
+    message = "An upstream service failed"

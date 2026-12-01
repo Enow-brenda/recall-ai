@@ -10,8 +10,8 @@ import type {
   UsageStats,
   UserProfile,
 } from './types'
+import { API_BASE } from './config'
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:8000'
 
 export class ApiError extends Error {
   status: number
@@ -26,7 +26,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(`${BASE_URL}${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       ...init,
       credentials: 'include',
       headers: {
