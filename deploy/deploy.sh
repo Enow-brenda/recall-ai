@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update the running app on the VPS: pull, build, migrate, restart.
+# Update the running app on the VPS: pull, install, migrate, restart.
 # Run as the `recall` user from /srv/recall/app:  ./deploy/deploy.sh [branch]
 set -euo pipefail
 
@@ -12,10 +12,12 @@ git fetch origin
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
-echo "==> Building web module (app/web)"
-cd "$APP_DIR/app/web"
-npm ci
-npm run build
+# The web module is built before committing (npm run release in app/web) and
+# arrives with git pull, so the server needs no Node.js.
+if [ ! -f "$APP_DIR/app/web/dist/index.html" ]; then
+  echo "app/web/dist is missing: build it with 'npm run release' in app/web and push." >&2
+  exit 1
+fi
 
 echo "==> Installing Python packages (uv)"
 cd "$APP_DIR"

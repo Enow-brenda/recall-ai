@@ -116,7 +116,13 @@ Then open **http://localhost:8000** (served by FastAPI) and refresh after a
 change. There is no separate web server: the app is only ever served by FastAPI.
 
 Set `VITE_USE_MOCK_API=true` in `app/web/.env.local` to use the sample data
-instead of the API. Production build + checks: `npm run build`, `npm run lint`.
+instead of the API.
+
+**The build is committed.** `app/web/dist` is in git so the server needs no
+Node.js. Before committing web changes, run `npm run release` in `app/web`
+(lint, type-check, build, stage `dist`). A pre-commit check blocks commits whose
+`dist` is older than the source; enable it once per clone with
+`git config core.hooksPath .githooks`.
 
 ## API Overview
 

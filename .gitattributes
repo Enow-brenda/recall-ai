@@ -1,0 +1,4 @@
+# The built web module is committed so the server needs no Node.js.
+# Hide its diffs (they are minified bundles) and mark it as generated on GitHub.
+# On a merge conflict in it, rebuild with `npm run release` in app/web instead of merging.
+app/web/dist/** -diff linguist-generated=true

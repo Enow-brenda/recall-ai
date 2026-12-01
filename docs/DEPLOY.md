@@ -1,7 +1,11 @@
 # Deploying Recall on a VPS
 
 Recall runs as **one service**: FastAPI serves the API under `/api` and the web
-module (`app/web`, built to `app/web/dist`) for every other path. Caddy sits in front for HTTPS.
+module (`app/web`, built to `app/web/dist`) for every other path.
+
+The web module is built on a developer's computer (`npm run release` in
+`app/web`) and **committed**, so the server only pulls it with git: it needs
+Python (via uv), PostgreSQL and Caddy, but **no Node.js**. Caddy sits in front for HTTPS.
 
 ```
 browser ──HTTPS──▶ Caddy (recall.cod-alchemists.dev) ──▶ uvicorn 127.0.0.1:8000
@@ -18,8 +22,6 @@ unless noted.
 ```bash
 sudo apt update
 sudo apt install -y git curl postgresql postgresql-16-pgvector debian-keyring debian-archive-keyring apt-transport-https
-# Node.js 22 (to build the web module)
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
 # Caddy
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
@@ -103,6 +105,10 @@ uv run uvicorn app.main:app --reload --port 8000
 # terminal 2 — rebuild the web module on every save
 cd app/web && npm install && npm run dev
 ```
+
+Before committing web changes, run `npm run release` in `app/web`: it lints,
+type-checks, builds and stages `app/web/dist`. Enable the check that blocks a
+stale build once per clone: `git config core.hooksPath .githooks`.
 
 Open http://localhost:8000 — FastAPI serves both the app and the API, exactly
 like production. For Google sign-in locally, add

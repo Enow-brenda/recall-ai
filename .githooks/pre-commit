@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Blocks a commit that touches the web module while app/web/dist is stale.
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+
+if ! git diff --cached --name-only | grep -q '^app/web/'; then
+  exit 0  # nothing web-related in this commit
+fi
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-commit: node is needed to check app/web/dist; install Node.js or commit with --no-verify." >&2
+  exit 1
+fi
+
+node "$(git rev-parse --show-toplevel)/app/web/scripts/sourceHash.mjs" --check
