@@ -73,14 +73,19 @@ cd /srv/recall/app && ./deploy/deploy.sh dev    # builds, migrates, seeds; the r
 
 # as your sudo user
 sudo cp /srv/recall/app/deploy/recall.service /etc/systemd/system/recall.service
-sudo systemctl daemon-reload && sudo systemctl enable --now recall
+sudo cp /srv/recall/app/deploy/recall-worker.service /etc/systemd/system/recall-worker.service
+sudo systemctl daemon-reload && sudo systemctl enable --now recall recall-worker
 sudo cp /srv/recall/app/deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 ```
 
-Let the `recall` user restart its own service without a password:
+Two services run: `recall` (the web app and API) and `recall-worker` (syncs
+inboxes from the job queue and re-syncs every active inbox every
+`SYNC_INTERVAL_MINUTES`, 15 by default). Both read the same `.env`.
+
+Let the `recall` user restart its own services without a password:
 
 ```bash
-echo 'recall ALL=(root) NOPASSWD: /usr/bin/systemctl restart recall' | sudo tee /etc/sudoers.d/recall
+echo 'recall ALL=(root) NOPASSWD: /usr/bin/systemctl restart recall recall-worker' | sudo tee /etc/sudoers.d/recall
 ```
 
 Check: `curl https://recall.cod-alchemists.dev/api/health`
@@ -92,7 +97,41 @@ sudo -iu recall
 cd /srv/recall/app && ./deploy/deploy.sh dev
 ```
 
-Logs: `journalctl -u recall -f`
+Logs: `journalctl -u recall -u recall-worker -f`
+
+## 7. Real-time Gmail (optional)
+
+Without this, new mail shows up at the next periodic sync (every
+`SYNC_INTERVAL_MINUTES`). With it, Gmail tells Recall about new mail within
+seconds through Google Cloud Pub/Sub. Use the same Google Cloud project as the
+OAuth client.
+
+```bash
+PROJECT=your-project-id
+TOKEN=$(openssl rand -hex 24)     # keep it: it goes in .env below
+
+gcloud services enable pubsub.googleapis.com gmail.googleapis.com --project $PROJECT
+gcloud pubsub topics create recall-gmail --project $PROJECT
+# Gmail publishes as this Google-owned service account
+gcloud pubsub topics add-iam-policy-binding recall-gmail --project $PROJECT \
+  --member=serviceAccount:gmail-api-push@system.gserviceaccount.com --role=roles/pubsub.publisher
+gcloud pubsub subscriptions create recall-gmail-push --project $PROJECT --topic recall-gmail \
+  --push-endpoint="https://recall.cod-alchemists.dev/api/mail/gmail/push?token=$TOKEN" \
+  --ack-deadline=30
+```
+
+Then in `/srv/recall/app/.env`:
+
+```
+GMAIL_PUBSUB_TOPIC=projects/your-project-id/topics/recall-gmail
+GMAIL_PUSH_TOKEN=<the TOKEN above>
+```
+
+and `sudo systemctl restart recall recall-worker`. The worker starts a Gmail
+watch on every active inbox within `SYNC_INTERVAL_MINUTES` (new sign-ins right
+away) and renews each one a day before its 7-day expiry. A push only queues a
+sync; the worker reads what changed from Gmail's history, so a lost or
+repeated notification costs nothing.
 
 ## Local development
 
@@ -102,7 +141,10 @@ uv sync && cp .env.example .env          # PUBLIC_URL=http://localhost:8000
 uv run alembic upgrade head && uv run python scripts/seedProviders.py
 uv run uvicorn app.main:app --reload --port 8000
 
-# terminal 2 — rebuild the web module on every save
+# terminal 2 — the worker (inbox syncs)
+uv run python -m app.worker
+
+# terminal 3 — rebuild the web module on every save
 cd app/web && npm install && npm run dev
 ```
 

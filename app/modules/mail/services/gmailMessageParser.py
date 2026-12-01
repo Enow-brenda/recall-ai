@@ -10,7 +10,6 @@ from app.modules.mail.models.attachment import Attachment
 from app.modules.mail.models.email import Email
 from app.modules.mail.models.link import Link
 from app.modules.mail.services.attachmentTextExtractor import MAX_EXTRACT_CHARS, AttachmentTextExtractor
-from app.modules.mail.services.embeddingService import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -18,14 +17,20 @@ URL_PATTERN = re.compile(r'https?://[^\s<>"\']+')
 LINK_CONTEXT_CHARS = 80
 LINK_SNIPPET_MAX_CHARS = 200
 GMAIL_USER = "me"
+ONE_CLICK_UNSUBSCRIBE_VALUE = "list-unsubscribe=one-click"  # RFC 8058
+AUTH_PASS_MARKERS = ("dkim=pass", "spf=pass")
+LIST_ID_MAX_CHARS = 255
 
 
 class GmailMessageParser:
-    """Builds an Email (with its Attachments and Links) from a Gmail API message."""
+    """Builds an Email (with its Attachments and Links) from a Gmail API message.
+
+    Embeddings are not computed here: the sync embeds a whole batch of parsed
+    emails in one go (see EmailEmbedder).
+    """
 
     def __init__(self):
         self.extractor = AttachmentTextExtractor()
-        self.embeddings = EmbeddingService()
 
     def parse(self, userId: uuid.UUID, accountId: uuid.UUID, messageId: str, raw: dict, gmailApi) -> Email:
         payload = raw["payload"]
@@ -42,10 +47,14 @@ class GmailMessageParser:
             sender=headers.get("from"),
             subject=subject,
             raw_body=body,
-            embedding=self.embeddings.embedText(f"{subject or ''}\n\n{body or ''}"),
             has_attachment=any(part.get("filename") for part in parts),
             has_link=bool(URL_PATTERN.search(body)),
             sent_at=self._parseDate(headers.get("date")),
+            list_unsubscribe=headers.get("list-unsubscribe"),
+            list_unsubscribe_one_click=self._isOneClickUnsubscribe(headers.get("list-unsubscribe-post")),
+            list_id=self._truncate(headers.get("list-id"), LIST_ID_MAX_CHARS),
+            sender_authenticated=self._senderAuthenticated(headers.get("authentication-results")),
+            label_ids=raw.get("labelIds"),
         )
         email.attachments = [self._buildAttachment(messageId, part, gmailApi) for part in parts if part.get("filename")]
         email.links = self._buildLinks(body)
@@ -62,7 +71,6 @@ class GmailMessageParser:
         text = self._downloadText(gmailApi, messageId, attachment)
         if text:
             attachment.extracted_text = text[:MAX_EXTRACT_CHARS]
-            attachment.embedding = self.embeddings.embedText(text)
         return attachment
 
     def _downloadText(self, gmailApi, messageId: str, attachment: Attachment) -> str | None:
@@ -113,6 +121,22 @@ class GmailMessageParser:
         for part in payload["parts"]:
             parts.extend(self._flattenParts(part))
         return parts
+
+    @staticmethod
+    def _truncate(value: str | None, maxChars: int) -> str | None:
+        return value[:maxChars] if value else None
+
+    @staticmethod
+    def _isOneClickUnsubscribe(listUnsubscribePost: str | None) -> bool:
+        return bool(listUnsubscribePost) and ONE_CLICK_UNSUBSCRIBE_VALUE in listUnsubscribePost.lower()
+
+    @staticmethod
+    def _senderAuthenticated(authenticationResults: str | None) -> bool | None:
+        """DKIM or SPF passed per the receiving server; None when the header is absent."""
+        if not authenticationResults:
+            return None
+        results = authenticationResults.lower()
+        return any(marker in results for marker in AUTH_PASS_MARKERS)
 
     @staticmethod
     def _parseDate(raw: str | None) -> datetime:

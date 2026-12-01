@@ -1,7 +1,6 @@
 import secrets
 import uuid
 
-from fastapi import BackgroundTasks
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -11,7 +10,7 @@ from app.modules.accounts.services.accountService import AccountService
 from app.modules.auth.dto.oauthIntentDto import OAuthIntentDto, OAuthMode
 from app.modules.auth.services.googleOauthService import GoogleOAuthService
 from app.modules.auth.services.sessionService import SessionService
-from app.modules.mail.services.mailSyncTasks import MailSyncTasks
+from app.modules.jobs.services.jobQueue import JobQueue
 from app.modules.users.models.user import User
 
 STATE_BYTES = 32
@@ -39,11 +38,9 @@ class AccountsController:
     def listProviders(self) -> ApiResponseDto:
         return ApiResponseDto.ok(self.service.listProviders())
 
-    def sync(self, accountId: uuid.UUID, user: User, backgroundTasks: BackgroundTasks) -> ApiResponseDto:
+    def sync(self, accountId: uuid.UUID, user: User) -> ApiResponseDto:
         self.service.requireOwnedAccount(accountId, user.id)
-        # End the request transaction before the long background sync starts.
-        self.session.commit()
-        backgroundTasks.add_task(MailSyncTasks.syncAccountById, accountId)
+        JobQueue(self.session).enqueueAccountSync(accountId)
         return ApiResponseDto.ok(None, "Sync started")
 
     def toggle(self, accountId: uuid.UUID, user: User) -> ApiResponseDto:

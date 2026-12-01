@@ -28,7 +28,7 @@ uv run --frozen --no-sync alembic upgrade head
 uv run --frozen --no-sync python scripts/seedProviders.py
 
 echo "==> Restarting"
-sudo systemctl restart recall
+sudo systemctl restart recall recall-worker
 sleep 2
 curl -fsS http://127.0.0.1:8000/api/health && echo
 echo "==> Done"

@@ -1,0 +1,30 @@
+# systemd service for the Recall worker (queued jobs and the periodic inbox sync).
+# Install: sudo cp deploy/recall-worker.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now recall-worker
+
+[Unit]
+Description=Recall worker (background jobs and inbox sync)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=recall
+Group=recall
+WorkingDirectory=/srv/recall/app
+EnvironmentFile=/srv/recall/app/.env
+# uv is installed for the recall user by the official installer (~/.local/bin).
+ExecStart=/srv/recall/.local/bin/uv run --frozen --no-sync python -m app.worker
+Restart=always
+RestartSec=5
+# Let the current job finish on stop before systemd kills the process.
+TimeoutStopSec=300
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

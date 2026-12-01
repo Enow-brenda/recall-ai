@@ -50,6 +50,18 @@ class ConnectedAccountRepository:
     def listActiveForUser(self, userId: uuid.UUID) -> list[ConnectedAccount]:
         return [account for account in self.listForUser(userId) if account.is_active]
 
+    def listAllActive(self) -> list[ConnectedAccount]:
+        return list(self.session.scalars(select(ConnectedAccount).where(ConnectedAccount.is_active.is_(True))))
+
+    def listActiveByIdentifier(self, provider: Provider, identifier: str) -> list[ConnectedAccount]:
+        """Every user's active connection to this inbox (several users may share one)."""
+        query = select(ConnectedAccount).where(
+            ConnectedAccount.provider_id == provider.id,
+            ConnectedAccount.account_identifier == identifier,
+            ConnectedAccount.is_active.is_(True),
+        )
+        return list(self.session.scalars(query))
+
     def add(self, account: ConnectedAccount) -> ConnectedAccount:
         self.session.add(account)
         return account

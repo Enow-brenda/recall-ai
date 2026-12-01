@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import ModelBase
@@ -31,6 +32,14 @@ class Email(ModelBase):
 
     has_attachment: Mapped[bool] = mapped_column(default=False)
     has_link: Mapped[bool] = mapped_column(default=False)
+
+    # Bulk-mail signals, for newsletter cleanup (unsubscribe) and importance.
+    list_unsubscribe: Mapped[str | None] = mapped_column(Text())          # List-Unsubscribe header
+    list_unsubscribe_one_click: Mapped[bool] = mapped_column(default=False, server_default=text("false"))  # RFC 8058
+    list_id: Mapped[str | None] = mapped_column(String(255))              # List-Id header
+    # True when DKIM or SPF passed, False when checked and both failed, None when unknown.
+    sender_authenticated: Mapped[bool | None] = mapped_column()
+    label_ids: Mapped[list | None] = mapped_column(JSONB)                 # Gmail labels (UNREAD, INBOX...)
 
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

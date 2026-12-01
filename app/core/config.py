@@ -36,6 +36,19 @@ class Settings(BaseSettings):
     # (gemini_api_key) is always the final fallback.
     llm_provider: str = "auto"
 
+    # How many of an inbox's newest messages a full sync reads (Gmail pages of 100).
+    max_sync_messages: int = 2000
+
+    # Worker: how often every active inbox is re-synced, and how long an idle
+    # worker sleeps before looking for jobs again.
+    sync_interval_minutes: int = 15
+
+    # Real-time Gmail (optional). Topic: projects/<project>/topics/<name>.
+    # The push subscription calls /api/mail/gmail/push?token=<gmail_push_token>.
+    gmail_pubsub_topic: str | None = None
+    gmail_push_token: str | None = None
+    worker_poll_seconds: float = 2.0
+
     # Semantic-search relevance gate — hits with cosine similarity below this
     # are treated as non-matches (no weak "Sources" chips). Lower = permissive.
     search_min_similarity: float = 0.30

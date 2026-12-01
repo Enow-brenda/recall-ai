@@ -23,6 +23,10 @@ class ConnectedAccount(ModelBase):
     credentials: Mapped[dict] = mapped_column(JSONB, default=dict)
     is_active: Mapped[bool] = mapped_column(default=False)
     connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Gmail mailbox position reached by the last sync; the next one reads the history since.
+    history_id: Mapped[str | None] = mapped_column(String(32))
+    # When the Gmail push watch lapses unless renewed.
+    watch_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     provider: Mapped[Provider] = relationship()
 

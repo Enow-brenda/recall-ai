@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import getSession
@@ -19,10 +19,9 @@ def callback(
     request: Request,
     code: str,
     state: str,
-    backgroundTasks: BackgroundTasks,
     session: Session = Depends(getSession),
 ):
-    return AuthController(session).callback(request, code, state, backgroundTasks)
+    return AuthController(session).callback(request, code, state)
 
 
 @authRouter.post("/logout")

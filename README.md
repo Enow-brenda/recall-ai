@@ -11,7 +11,7 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 - **Conversational semantic search** — natural-language questions answered with embeddings-based (pgvector) search over email content and attachment text; every answer cites its sources
 - **Document memory** — attachment text is extracted (PDF/DOCX) and embedded, so you can search *inside* documents, not just filenames
 - **Link memory** — every URL in an email body is extracted, deduplicated, and searchable ("send me that shared doc link")
-- **Multi-account Gmail** — connect several accounts, toggle them active/inactive, manual or on-login background sync
+- **Multi-account Gmail** — connect several accounts, toggle them active/inactive, synced by a background worker on sign-in, on request, every 15 minutes, and within seconds of new mail when Gmail push is set up
 - **Chat with source cards** — answers render with evidence chips that deep-link back to the message in Gmail
 - **Conversation history** — sidebar with past chats, new-chat, load-history, and delete-conversation
 - **Usage gating & storage stats** — daily query quota per plan (free/pro) resetting at UTC, plus live counts of emails/attachments/links on the Settings page
@@ -102,7 +102,11 @@ cp .env.example .env          # fill it in; every setting is explained there
 uv run alembic upgrade head
 uv run python scripts/seedProviders.py
 uv run uvicorn app.main:app --reload --port 8000
+uv run python -m app.worker   # second terminal: runs inbox syncs
 ```
+
+Run the tests with `uv run pytest` (needs a Postgres with pgvector; set
+`TEST_DATABASE_URL`, the `recall_tests` database is recreated on each run).
 
 ### 2. Web module
 
@@ -132,7 +136,7 @@ All endpoints live under `/api`.
 |---|---|---|
 | `/api/health` | GET | Liveness + app/env |
 | `/api/auth` | GET `/login`, GET `/callback`, POST `/logout`, GET `/me` | Google sign-in/sign-up, session |
-| `/api/accounts` | GET `""`, GET `/providers`, POST `/connect`, POST `/{id}/sync`, PATCH `/{id}/toggle` | Connected Gmail accounts; sync runs in the background after the response |
+| `/api/accounts` | GET `""`, GET `/providers`, POST `/connect`, POST `/{id}/sync`, PATCH `/{id}/toggle` | Connected Gmail accounts; sync is queued and run by the worker |
 | `/api/conversations` | GET, POST, GET `/{id}`, DELETE `/{id}` | Chat history |
 | `/api/chat` | POST | Ask a question → grounded answer with sources |
 | `/api/users` | GET `/me`, GET `/me/stats`, DELETE `/me` | Profile, usage and storage stats, account deletion |
@@ -151,7 +155,8 @@ Updates are `./deploy/deploy.sh dev`.
 - [x] Phase 3 — Frontend: chat UI with conversation sidebar, connected-accounts management, Settings (usage/storage stats), pricing
 - [x] Redesign — black/white/orange UI, English and French, new logo, landing animations
 - [x] Single service — one FastAPI project serving the API and the web module (`app/web`); typed DTOs on both sides; uv; VPS deploy files
-- [ ] Next — background worker and real-time Gmail sync, Telegram, important-mail alerts, unsubscribe
+- [x] Worker — Postgres job queue and worker process, full-history and incremental Gmail sync, real-time Gmail push, test suite
+- [ ] Next — Telegram, important-mail alerts, unsubscribe
 
 ## License
 
