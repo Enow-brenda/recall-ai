@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.modules.accounts.models.connectedAccount import ConnectedAccount
 from app.modules.mail.models.email import Email
 from app.modules.telegram.alertCategories import AlertCategory, emailMatches, parseCategories
+from app.modules.telegram.alertInterests import senderMatches, topicMatches
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 from app.modules.telegram.services.telegramClient import TelegramChatBlockedError, TelegramClient, TelegramError
 from app.modules.telegram.services.telegramFormatter import TelegramFormatter
@@ -48,8 +49,10 @@ class ImportantMailNotifier:
         if link is None or not link.isLinked() or not link.alerts_enabled:
             return 0
         categories = parseCategories(link.alert_categories)
+        senders, topics = list(link.important_senders or []), list(link.important_topics or [])
         important = sorted(
-            (email for email in emails if self.isImportant(email, categories)), key=lambda email: email.sent_at.timestamp()
+            (email for email in emails if self.isImportant(email, categories, senders=senders, topics=topics)),
+            key=lambda email: email.sent_at.timestamp(),
         )
         if not important:
             return 0
@@ -70,11 +73,23 @@ class ImportantMailNotifier:
         return sent
 
     @staticmethod
-    def isImportant(email: Email, categories: list[AlertCategory] | None = None, now: datetime | None = None) -> bool:
-        """New inbox mail from an authenticated sender that matches one of `categories`."""
+    def isImportant(
+        email: Email,
+        categories: list[AlertCategory] | None = None,
+        now: datetime | None = None,
+        senders: list[str] | None = None,
+        topics: list[str] | None = None,
+    ) -> bool:
+        """New inbox mail from an authenticated sender that is in one of `categories`,
+        comes from one of the important `senders`, or is about one of `topics`."""
         if INBOX_LABEL not in (email.label_ids or []) or email.sender_authenticated is False:
             return False
-        if not any(emailMatches(email, category) for category in categories or [AlertCategory.IMPORTANT]):
+        wanted = (
+            any(emailMatches(email, category) for category in categories or [AlertCategory.IMPORTANT])
+            or senderMatches(email, senders or [])
+            or any(topicMatches(email, topic) for topic in topics or [])
+        )
+        if not wanted:
             return False
         if email.sent_at is None:
             return False

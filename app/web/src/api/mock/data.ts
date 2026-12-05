@@ -203,6 +203,8 @@ export const MOCK_TELEGRAM: TelegramStatus = {
   username: null,
   alerts_enabled: true,
   alert_categories: ['important'],
+  important_senders: [],
+  important_topics: [],
   bot_username: 'RecallInboxBot',
 }
 
@@ -242,4 +244,11 @@ export const MOCK_SUBSCRIPTIONS: Subscription[] = [
     option: 'mailto',
     unsubscribed_at: null,
   },
+]
+
+export const MOCK_SENDERS = [
+  { address: 'amara@safistudio.com', name: 'Amara Okafor', email_count: 42 },
+  { address: 'legal@apexlegal.com', name: 'Apex Legal', email_count: 17 },
+  { address: 'coach@cityrunners.org', name: 'Coach Daniel', email_count: 9 },
+  { address: 'mum@gmail.com', name: 'Mum', email_count: 8 },
 ]

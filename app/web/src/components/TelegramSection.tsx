@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { AlertCategory, TelegramConnectDto, TelegramStatusDto } from '../api/dto/telegramDto'
+import type { AlertCategory, TelegramConnectDto, TelegramSettingsChange, TelegramStatusDto } from '../api/dto/telegramDto'
 import { ALERT_CATEGORIES, TelegramSettingsDto } from '../api/dto/telegramDto'
 import { usePreferences } from '../context/PreferencesContext'
 import { Spinner } from './Controls'
+import { AlertInterests } from './AlertInterests'
 import { Icon } from './Icon'
 import { ToggleSwitch } from './ToggleSwitch'
 
@@ -78,7 +79,7 @@ export function TelegramSection() {
     setBusy('alerts')
     setError(false)
     try {
-      setStatus(await api.telegram.update(new TelegramSettingsDto(enabled)))
+      setStatus(await api.telegram.update(new TelegramSettingsDto({ alertsEnabled: enabled })))
     } catch {
       setError(true)
     } finally {
@@ -94,7 +95,19 @@ export function TelegramSection() {
     setBusy('categories')
     setError(false)
     try {
-      setStatus(await api.telegram.update(new TelegramSettingsDto(null, next)))
+      setStatus(await api.telegram.update(new TelegramSettingsDto({ alertCategories: next })))
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const saveInterests = async (change: TelegramSettingsChange) => {
+    setBusy('categories')
+    setError(false)
+    try {
+      setStatus(await api.telegram.update(new TelegramSettingsDto(change)))
     } catch {
       setError(true)
     } finally {
@@ -188,6 +201,7 @@ export function TelegramSection() {
               </div>
             </fieldset>
           )}
+          {status.alertsEnabled && <AlertInterests status={status} disabled={busy !== null} onSave={saveInterests} />}
         </>
       ) : (
         <div className="flex flex-col gap-3">

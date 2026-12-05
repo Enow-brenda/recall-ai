@@ -22,6 +22,12 @@ def connect(user: User = Depends(getCurrentUser), session: Session = Depends(get
     return TelegramController(session).connect(user)
 
 
+@telegramRouter.get("/senders")
+def listSenderSuggestions(user: User = Depends(getCurrentUser), session: Session = Depends(getSession)):
+    """People who write to the user most, to pick important people from."""
+    return TelegramController(session).senderSuggestions(user)
+
+
 @telegramRouter.patch("")
 def updateSettings(
     request: TelegramSettingsDto, user: User = Depends(getCurrentUser), session: Session = Depends(getSession)

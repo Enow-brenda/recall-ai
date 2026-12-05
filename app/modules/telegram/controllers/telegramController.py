@@ -27,6 +27,9 @@ class TelegramController:
     def updateSettings(self, user: User, request: TelegramSettingsDto) -> ApiResponseDto:
         return ApiResponseDto.ok(self.linking.updateSettings(user.id, request), "Saved")
 
+    def senderSuggestions(self, user: User) -> ApiResponseDto:
+        return ApiResponseDto.ok(self.linking.suggestSenders(user.id))
+
     def disconnect(self, user: User) -> ApiResponseDto:
         self.linking.unlink(user.id)
         return ApiResponseDto.ok(self.linking.status(user.id), "Telegram disconnected")

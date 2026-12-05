@@ -102,6 +102,8 @@ def testOpeningTheDeepLinkLinksTheChat(client, telegram):
         "username": "yve",
         "alerts_enabled": True,
         "alert_categories": ["important"],
+        "important_senders": [],
+        "important_topics": [],
         "bot_username": "RecallTestBot",
     }
     assert "Recall is connected" in sentTexts(telegram)[-1]
@@ -383,3 +385,55 @@ def testCategoriesAreValidated(client, telegram):
     assert client.patch("/api/telegram", json={"alert_categories": []}, headers=user.headers).status_code == 422
     assert client.patch("/api/telegram", json={"alert_categories": ["spam"]}, headers=user.headers).status_code == 422
     assert client.get("/api/telegram", headers=user.headers).json()["data"]["alert_categories"] == ["important"]
+
+
+def testImportantPeopleAndTopicsAlertWhateverTheCategory():
+    def alerts(senders=(), topics=(), **fields):
+        return ImportantMailNotifier.isImportant(
+            notifierEmail(**fields), [AlertCategory.IMPORTANT], senders=list(senders), topics=list(topics)
+        )
+
+    promo = ["INBOX", "CATEGORY_PROMOTIONS"]
+    assert not alerts(label_ids=promo)
+    assert alerts(senders=["boss@work.co"], label_ids=promo)  # sender is "Boss <boss@work.co>"
+    assert not alerts(senders=["other@work.co"], label_ids=promo)
+    assert alerts(topics=["football"], label_ids=promo, subject="Champions League tonight")
+    assert alerts(topics=["school"], label_ids=promo, subject="Hi", raw_body="Your exam is on Monday")
+    assert alerts(topics=["tech"], label_ids=promo, subject="Nouveau cours d'intelligence artificielle")
+    assert not alerts(topics=["tech"], label_ids=promo, subject="He said hello")  # "ai" is a whole word only
+    assert alerts(topics=["board game night"], label_ids=promo, subject="Board Game Night on Friday")
+    assert not alerts(topics=["events"], label_ids=["CATEGORY_PROMOTIONS"], subject="Conference")  # not in the inbox
+    assert not alerts(senders=["boss@work.co"], label_ids=promo, sender_authenticated=False)
+
+
+def testPeopleAndTopicsAreSavedNormalized(client, telegram):
+    user = createUser()
+    body = {"important_senders": ["Ana <Ana@Mail.co>", "ana@mail.co", "bob@x.org"], "important_topics": ["  Football ", "Board  game night", "football"]}
+    data = client.patch("/api/telegram", json=body, headers=user.headers).json()["data"]
+    assert data["important_senders"] == ["ana@mail.co", "bob@x.org"]
+    assert data["important_topics"] == ["football", "board game night"]
+    assert data["alert_categories"] == ["important"]  # untouched
+    assert client.patch("/api/telegram", json={"important_senders": ["not an address"]}, headers=user.headers).status_code == 422
+    assert client.patch("/api/telegram", json={"important_topics": ["x"]}, headers=user.headers).status_code == 422
+    assert client.patch("/api/telegram", json={"important_topics": ["t" + str(i) for i in range(21)]}, headers=user.headers).status_code == 422
+
+
+def testSenderSuggestionsAreThePeopleWhoWriteMost(client):
+    user = createUser("me@example.com")
+    with database.sessionScope() as session:
+        accountId = createGmailAccount(session, user.id, "me@example.com").id
+    rows = [
+        ("Ana <ana@mail.co>", None), ("ana@mail.co", None), ("Ana Lopez <ANA@mail.co>", None),
+        ("Bob <bob@x.org>", None), ("News <news@n.co>", "<https://n.co/u>"), ("me@example.com", None),
+    ]
+    with database.sessionScope() as session:
+        for index, (sender, unsubscribe) in enumerate(rows):
+            session.add(Email(user_id=user.id, account_id=accountId, external_id=f"s{index}", sender=sender, subject="Hi",
+                              raw_body="x", list_unsubscribe=unsubscribe, sent_at=datetime.now(timezone.utc)))
+    data = client.get("/api/telegram/senders", headers=user.headers).json()["data"]
+    assert data == [
+        {"address": "ana@mail.co", "name": "Ana", "email_count": 3},
+        {"address": "bob@x.org", "name": "Bob", "email_count": 1},
+    ]
+    stranger = createUser("stranger@example.com")
+    assert client.get("/api/telegram/senders", headers=stranger.headers).json()["data"] == []

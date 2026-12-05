@@ -2,7 +2,7 @@ import logging
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,3 +41,20 @@ class EmailRepository:
             except IntegrityError:
                 logger.info("Email %s already stored, skipping", email.external_id)
         return saved
+
+    def countPersonalSenders(self, userId: uuid.UUID, limit: int) -> list[tuple[str, int]]:
+        """(From header, emails) for senders that wrote directly, not through a mailing list."""
+        count = func.count(Email.id)
+        query = (
+            select(Email.sender, count)
+            .where(
+                Email.user_id == userId,
+                Email.sender.is_not(None),
+                Email.list_unsubscribe.is_(None),
+                Email.list_id.is_(None),
+            )
+            .group_by(Email.sender)
+            .order_by(count.desc())
+            .limit(limit)
+        )
+        return [(sender, total) for sender, total in self.session.execute(query)]

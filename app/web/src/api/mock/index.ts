@@ -3,7 +3,7 @@ import { readList } from '../json'
 import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
 import { AttachmentDto, ChatMessageDto, ChatResponseDto, ConversationDto, DeletedMessagesDto, TranscriptionDto } from '../dto/chatDto'
 import { SubscriptionDto, UnsubscribeResultDto } from '../dto/subscriptionDto'
-import { TelegramConnectDto, TelegramStatusDto } from '../dto/telegramDto'
+import { SenderSuggestionDto, TelegramConnectDto, TelegramStatusDto } from '../dto/telegramDto'
 import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
 import type { Attachment, ChatMessage, Conversation } from './wireTypes'
 import {
@@ -12,6 +12,7 @@ import {
   MOCK_CONVERSATIONS,
   MOCK_MESSAGES,
   MOCK_PROVIDERS,
+  MOCK_SENDERS,
   MOCK_STATS,
   MOCK_SUBSCRIPTIONS,
   MOCK_TELEGRAM,
@@ -234,14 +235,21 @@ export const mockApi: Api = {
     },
     async update(request) {
       await delay(300)
-      if (request.alertsEnabled !== null) MOCK_TELEGRAM.alerts_enabled = request.alertsEnabled
-      if (request.alertCategories !== null) MOCK_TELEGRAM.alert_categories = [...request.alertCategories]
+      const change = request.change
+      if (change.alertsEnabled !== undefined) MOCK_TELEGRAM.alerts_enabled = change.alertsEnabled
+      if (change.alertCategories !== undefined) MOCK_TELEGRAM.alert_categories = [...change.alertCategories]
+      if (change.importantSenders !== undefined) MOCK_TELEGRAM.important_senders = [...change.importantSenders]
+      if (change.importantTopics !== undefined) MOCK_TELEGRAM.important_topics = [...change.importantTopics]
       return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
     },
     async disconnect() {
       await delay(300)
       Object.assign(MOCK_TELEGRAM, { linked: false, username: null })
       return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
+    },
+    async senders() {
+      await delay(300)
+      return readList(MOCK_SENDERS, SenderSuggestionDto.fromJson)
     },
   },
 
