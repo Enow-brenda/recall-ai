@@ -107,4 +107,4 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '${DEPLOY_PATH:-recall}' && ./deploy/deploy.sh main"
+            "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd '${DEPLOY_PATH:-recall}' && ./deploy/deploy.sh main"

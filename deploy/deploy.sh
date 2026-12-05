@@ -3,6 +3,10 @@
 # Run as the `recall` user from /srv/recall/app:  ./deploy/deploy.sh [branch]
 set -euo pipefail
 
+# A non-interactive SSH session (the CI deploy) does not read the profile that
+# puts uv on PATH.
+export PATH="$HOME/.local/bin:$PATH"
+
 BRANCH="${1:-dev}"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
