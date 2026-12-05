@@ -3,9 +3,9 @@
 Recall runs as **one service**: FastAPI serves the API under `/api` and the web
 module (`app/web`, built to `app/web/dist`) for every other path.
 
-The web module is built on a developer's computer (`npm run release` in
-`app/web`) and **committed**, so the server only pulls it with git: it needs
-Python (via uv), PostgreSQL and Caddy, but **no Node.js**. Caddy sits in front for HTTPS.
+The web module is built by CI (GitHub Actions) and uploaded to the server on
+each deploy, so the server needs Python (via uv), PostgreSQL and Caddy, but
+**no Node.js**. Caddy sits in front for HTTPS.
 
 ```
 browser ──HTTPS──▶ Caddy (recall.cod-alchemists.dev) ──▶ uvicorn 127.0.0.1:8000
@@ -101,9 +101,11 @@ Logs: `journalctl -u recall -u recall-worker -f`
 
 ### Automatic deploys (GitHub Actions)
 
-`.github/workflows/ci.yml` runs the backend tests (against Postgres + pgvector)
-and the web build check on every push and pull request. When both pass on a
-push to `main`, it SSHes into the server and runs `./deploy/deploy.sh main`.
+`.github/workflows/ci.yml` builds the web module (lint, type check, build) and
+runs the backend tests (against Postgres + pgvector) on every push and pull
+request. When both pass on a push to `main`, it uploads the web build to
+`.deploy/web-dist.tar.gz` on the server, pulls `main` and runs
+`./deploy/deploy.sh main`, which installs the build into `app/web/dist`.
 Deploys never overlap, and a failing test stops the deploy.
 
 It needs these repository secrets (Settings > Secrets and variables > Actions):
@@ -202,9 +204,8 @@ uv run python -m app.worker
 cd app/web && npm install && npm run dev
 ```
 
-Before committing web changes, run `npm run release` in `app/web`: it lints,
-type-checks, builds and stages `app/web/dist`. Enable the check that blocks a
-stale build once per clone: `git config core.hooksPath .githooks`.
+`app/web/dist` is not committed: CI builds it on every push and the deploy
+uploads it.
 
 Open http://localhost:8000 — FastAPI serves both the app and the API, exactly
 like production. For Google sign-in locally, add

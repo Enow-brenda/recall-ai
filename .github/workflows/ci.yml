@@ -1,4 +1,6 @@
-# Test every push and pull request; deploy main to the server once everything passes.
+# Build the web module and test every push and pull request; deploy main to the
+# server once everything passes. The web build (app/web/dist) is made here, not
+# committed: the deploy job copies it to the server.
 #
 # Deploy secrets (Settings > Secrets and variables > Actions):
 #   DEPLOY_SSH_KEY   private key whose public half is in the server user's ~/.ssh/authorized_keys
@@ -19,8 +21,34 @@ permissions:
   contents: read
 
 jobs:
+  web-build:
+    name: Web build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check and build
+        run: npm run build
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web-dist
+          path: app/web/dist
+          if-no-files-found: error
+          retention-days: 7
+
   backend-tests:
     name: Backend tests
+    needs: web-build
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -39,6 +67,10 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://recall:recall@127.0.0.1:5432/recall_tests
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-dist
+          path: app/web/dist
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
@@ -47,30 +79,9 @@ jobs:
       - name: Run tests
         run: uv run --frozen pytest
 
-  web-build:
-    name: Web build check
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app/web
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: app/web/package-lock.json
-      - run: npm ci
-      - name: Committed dist matches the source
-        run: npm run check-build
-      - name: Lint
-        run: npm run lint
-      - name: Type check and build
-        run: npm run build
-
   deploy:
     name: Deploy to server
-    needs: [backend-tests, web-build]
+    needs: [web-build, backend-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
@@ -83,6 +94,10 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
     steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: web-dist
+          path: web-dist
       - name: Check deploy secrets
         run: |
           missing=""
@@ -105,6 +120,11 @@ jobs:
           fi
       - name: Deploy main
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20 \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd '${DEPLOY_PATH:-recall}' && ./deploy/deploy.sh main"
+          tar -czf web-dist.tar.gz -C web-dist .
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20"
+          TARGET="$DEPLOY_USER@$DEPLOY_HOST"
+          APP="${DEPLOY_PATH:-recall}"
+          # Upload the web build, then update the code before running deploy.sh,
+          # so the script that runs is the one from this commit.
+          $SSH "$TARGET" "mkdir -p '$APP/.deploy' && cat > '$APP/.deploy/web-dist.tar.gz'" < web-dist.tar.gz
+          $SSH "$TARGET" "export PATH=\"\$HOME/.local/bin:\$PATH\" && cd '$APP' && git fetch origin && git checkout main && git pull --ff-only origin main && ./deploy/deploy.sh main"

@@ -5,9 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode development",
-    "build": "tsc -b && vite build && node scripts/sourceHash.mjs --write",
-    "release": "npm run lint && npm run build && git add -A dist",
-    "check-build": "node scripts/sourceHash.mjs --check",
+    "build": "tsc -b && vite build",
     "lint": "oxlint",
     "typecheck": "tsc -b"
   },

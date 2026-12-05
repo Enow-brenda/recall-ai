@@ -10,6 +10,7 @@ __pycache__/
 
 # ---- Web module (app/web, React + Vite) ----
 app/web/node_modules/
+app/web/dist/
 app/web/*.local
 *.log
 npm-debug.log*
@@ -24,4 +25,5 @@ npm-debug.log*
 *.kate-swp
 
 # ---- Local tooling ----
+.deploy/
 .claude/

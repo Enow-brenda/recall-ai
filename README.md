@@ -126,11 +126,9 @@ change. There is no separate web server: the app is only ever served by FastAPI.
 Set `VITE_USE_MOCK_API=true` in `app/web/.env.local` to use the sample data
 instead of the API.
 
-**The build is committed.** `app/web/dist` is in git so the server needs no
-Node.js. Before committing web changes, run `npm run release` in `app/web`
-(lint, type-check, build, stage `dist`). A pre-commit check blocks commits whose
-`dist` is older than the source; enable it once per clone with
-`git config core.hooksPath .githooks`.
+**The build is not committed.** `app/web/dist` is ignored by git. CI builds
+it on every push, and the deploy uploads it to the server, so the server needs
+no Node.js.
 
 ## API Overview
 
