@@ -9,16 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.modules.accounts.models.connectedAccount import ConnectedAccount
 from app.modules.mail.models.email import Email
+from app.modules.telegram.alertCategories import AlertCategory, emailMatches, parseCategories
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 from app.modules.telegram.services.telegramClient import TelegramChatBlockedError, TelegramClient, TelegramError
 from app.modules.telegram.services.telegramFormatter import TelegramFormatter
 
 logger = logging.getLogger(__name__)
 
-IMPORTANT_LABEL = "IMPORTANT"
 INBOX_LABEL = "INBOX"
-# Gmail's tabs other than Primary: never alert-worthy on their own.
-BULK_CATEGORIES = {"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS"}
 MAX_AGE = timedelta(days=2)  # old mail moved back into the inbox is not "new"
 MAX_ALERTS_PER_SYNC = 5
 SNIPPET_CHARS = 220
@@ -32,8 +30,9 @@ OPEN_IN_GMAIL = "Open in Gmail"
 class ImportantMailNotifier:
     """Sends a Telegram message for each important email that just arrived.
 
-    Gmail decides what is important (its IMPORTANT label); Recall leaves out
-    newsletters, promotions and mail whose sender failed authentication.
+    Each user picks the kinds of mail they care about (AlertCategory, default:
+    what Gmail labels Important). Mail whose sender failed authentication, or
+    that skipped the inbox, never alerts.
     """
 
     def __init__(self, session: Session, client: TelegramClient | None = None):
@@ -48,7 +47,10 @@ class ImportantMailNotifier:
         link = self.links.findForUser(account.user_id)
         if link is None or not link.isLinked() or not link.alerts_enabled:
             return 0
-        important = sorted((email for email in emails if self.isImportant(email)), key=lambda email: email.sent_at.timestamp())
+        categories = parseCategories(link.alert_categories)
+        important = sorted(
+            (email for email in emails if self.isImportant(email, categories)), key=lambda email: email.sent_at.timestamp()
+        )
         if not important:
             return 0
         sent = 0
@@ -68,11 +70,11 @@ class ImportantMailNotifier:
         return sent
 
     @staticmethod
-    def isImportant(email: Email, now: datetime | None = None) -> bool:
-        labels = set(email.label_ids or [])
-        if IMPORTANT_LABEL not in labels or INBOX_LABEL not in labels or labels & BULK_CATEGORIES:
+    def isImportant(email: Email, categories: list[AlertCategory] | None = None, now: datetime | None = None) -> bool:
+        """New inbox mail from an authenticated sender that matches one of `categories`."""
+        if INBOX_LABEL not in (email.label_ids or []) or email.sender_authenticated is False:
             return False
-        if email.list_unsubscribe or email.list_id or email.sender_authenticated is False:
+        if not any(emailMatches(email, category) for category in categories or [AlertCategory.IMPORTANT]):
             return False
         if email.sent_at is None:
             return False

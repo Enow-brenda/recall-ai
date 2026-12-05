@@ -25,7 +25,7 @@ class TelegramController:
         return ApiResponseDto.ok(self.linking.startLink(user.id), "Open the link in Telegram")
 
     def updateSettings(self, user: User, request: TelegramSettingsDto) -> ApiResponseDto:
-        return ApiResponseDto.ok(self.linking.setAlerts(user.id, request.alerts_enabled), "Saved")
+        return ApiResponseDto.ok(self.linking.updateSettings(user.id, request), "Saved")
 
     def disconnect(self, user: User) -> ApiResponseDto:
         self.linking.unlink(user.id)

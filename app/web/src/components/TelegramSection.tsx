@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { TelegramConnectDto, TelegramStatusDto } from '../api/dto/telegramDto'
-import { TelegramSettingsDto } from '../api/dto/telegramDto'
+import type { AlertCategory, TelegramConnectDto, TelegramStatusDto } from '../api/dto/telegramDto'
+import { ALERT_CATEGORIES, TelegramSettingsDto } from '../api/dto/telegramDto'
 import { usePreferences } from '../context/PreferencesContext'
 import { Spinner } from './Controls'
 import { Icon } from './Icon'
@@ -16,7 +16,7 @@ export function TelegramSection() {
   const [status, setStatus] = useState<TelegramStatusDto | null>(null)
   const [pending, setPending] = useState<TelegramConnectDto | null>(null)
   const [expired, setExpired] = useState(false)
-  const [busy, setBusy] = useState<'connect' | 'alerts' | 'disconnect' | null>(null)
+  const [busy, setBusy] = useState<'connect' | 'alerts' | 'categories' | 'disconnect' | null>(null)
   const [error, setError] = useState(false)
   const pollTimer = useRef<number | null>(null)
 
@@ -86,6 +86,22 @@ export function TelegramSection() {
     }
   }
 
+  const toggleCategory = async (category: AlertCategory) => {
+    if (!status) return
+    const chosen = status.alertCategories
+    const next = chosen.includes(category) ? chosen.filter((c) => c !== category) : [...chosen, category]
+    if (next.length === 0) return // at least one; switch alerts off instead
+    setBusy('categories')
+    setError(false)
+    try {
+      setStatus(await api.telegram.update(new TelegramSettingsDto(null, next)))
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const disconnect = async () => {
     setBusy('disconnect')
     setError(false)
@@ -138,6 +154,40 @@ export function TelegramSection() {
               label={t.settings.telegramAlerts}
             />
           </div>
+          {status.alertsEnabled && (
+            <fieldset className="m-0 flex flex-col gap-3 border-0 border-t border-line p-0 pt-4" aria-busy={busy === 'categories' || undefined}>
+              <legend className="contents">
+                <span className="text-[14.5px] font-medium">{t.settings.telegramCategories}</span>
+              </legend>
+              <span className="-mt-2 text-[13px] text-muted">{t.settings.telegramCategoriesHint}</span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {ALERT_CATEGORIES.map((category) => {
+                  const checked = status.alertCategories.includes(category)
+                  const lastOne = checked && status.alertCategories.length === 1
+                  return (
+                    <label
+                      key={category}
+                      className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition-colors ${
+                        checked ? 'border-accent bg-surface' : 'border-line hover:bg-surface'
+                      } ${busy !== null || lastOne ? 'cursor-default' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={busy !== null || lastOne}
+                        onChange={() => void toggleCategory(category)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+                      />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-[14px] font-medium">{t.settings.telegramCategoryNames[category]}</span>
+                        <span className="text-[12.5px] text-muted">{t.settings.telegramCategoryHints[category]}</span>
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+          )}
         </>
       ) : (
         <div className="flex flex-col gap-3">

@@ -144,6 +144,7 @@ export interface TelegramStatus {
   linked: boolean
   username: string | null
   alerts_enabled: boolean
+  alert_categories: string[]
   bot_username: string | null
 }
 

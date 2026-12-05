@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.telegram.alertCategories import DEFAULT_ALERT_CATEGORIES, AlertCategory, parseCategories
 
 from app.modules.telegram.models.telegramLink import TelegramLink
 
@@ -10,6 +12,7 @@ class TelegramStatusDto(BaseModel):
     linked: bool
     username: str | None = None
     alerts_enabled: bool = True
+    alert_categories: list[AlertCategory] = [AlertCategory(value) for value in DEFAULT_ALERT_CATEGORIES]
     bot_username: str | None = None
 
     @classmethod
@@ -20,6 +23,7 @@ class TelegramStatusDto(BaseModel):
             linked=linked,
             username=link.telegram_username if linked else None,
             alerts_enabled=link.alerts_enabled if link is not None else True,
+            alert_categories=parseCategories(link.alert_categories if link is not None else DEFAULT_ALERT_CATEGORIES),
             bot_username=botUsername,
         )
 
@@ -32,7 +36,17 @@ class TelegramConnectDto(BaseModel):
 
 
 class TelegramSettingsDto(BaseModel):
-    alerts_enabled: bool
+    """Leave a field out to keep its current value."""
+
+    alerts_enabled: bool | None = None
+    alert_categories: list[AlertCategory] | None = None
+
+    @field_validator("alert_categories")
+    @classmethod
+    def atLeastOne(cls, value: list[AlertCategory] | None) -> list[AlertCategory] | None:
+        if value is not None and not value:
+            raise ValueError("Pick at least one category, or turn alerts off")
+        return list(dict.fromkeys(value)) if value is not None else None
 
 
 # Incoming updates (only the fields Recall reads; Telegram sends many more).

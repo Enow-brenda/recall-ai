@@ -202,6 +202,7 @@ export const MOCK_TELEGRAM: TelegramStatus = {
   linked: false,
   username: null,
   alerts_enabled: true,
+  alert_categories: ['important'],
   bot_username: 'RecallInboxBot',
 }
 

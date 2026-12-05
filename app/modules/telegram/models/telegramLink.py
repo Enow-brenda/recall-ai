@@ -2,9 +2,11 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import ModelBase
+from app.modules.telegram.alertCategories import DEFAULT_ALERT_CATEGORIES
 
 
 class TelegramLink(ModelBase):
@@ -30,6 +32,10 @@ class TelegramLink(ModelBase):
 
     # Important new mail is pushed to the chat while this is on.
     alerts_enabled: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    # Which kinds of new mail count as alert-worthy (AlertCategory values).
+    alert_categories: Mapped[list] = mapped_column(
+        JSONB, default=lambda: list(DEFAULT_ALERT_CATEGORIES), server_default=text("'[\"important\"]'::jsonb")
+    )
     # The Recall conversation that questions asked on Telegram go to.
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
 

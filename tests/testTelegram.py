@@ -13,6 +13,7 @@ from app.modules.jobs.services.jobQueue import JobQueue
 from app.modules.jobs.services.jobRunner import JobRunner
 from app.modules.mail.models.email import Email
 from app.modules.mail.services import gmailApiFactory
+from app.modules.telegram.alertCategories import AlertCategory
 from app.modules.telegram.models.telegramLink import TelegramLink
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 from app.modules.telegram.services.importantMailNotifier import ImportantMailNotifier
@@ -100,6 +101,7 @@ def testOpeningTheDeepLinkLinksTheChat(client, telegram):
         "linked": True,
         "username": "yve",
         "alerts_enabled": True,
+        "alert_categories": ["important"],
         "bot_username": "RecallTestBot",
     }
     assert "Recall is connected" in sentTexts(telegram)[-1]
@@ -332,3 +334,52 @@ def testAlertsRespectTheSwitchTheCapAndBlockedChats(client, telegram, monkeypatc
     monkeypatch.setattr(TelegramClient, "call", blocked)
     assert notify() == 0
     assert findLink(user.id) is None
+
+
+def testEachCategoryPicksItsKindOfMail():
+    def matches(categories, **fields):
+        return ImportantMailNotifier.isImportant(notifierEmail(**fields), [AlertCategory(value) for value in categories])
+
+    assert matches(["personal"], label_ids=["INBOX", "CATEGORY_PERSONAL"])
+    assert not matches(["personal"], label_ids=["INBOX", "CATEGORY_PROMOTIONS"])
+    assert not matches(["personal"], label_ids=["INBOX"], list_id="<list.example.com>")
+    assert matches(["updates"], label_ids=["INBOX", "CATEGORY_UPDATES"])
+    assert not matches(["important"], label_ids=["INBOX", "IMPORTANT", "CATEGORY_UPDATES"])
+    assert matches(["promotions"], label_ids=["INBOX", "CATEGORY_PROMOTIONS"])
+    assert matches(["social"], label_ids=["INBOX", "CATEGORY_SOCIAL"])
+    assert matches(["forums"], label_ids=["INBOX", "CATEGORY_FORUMS"])
+    assert matches(["newsletters"], label_ids=["INBOX", "CATEGORY_PROMOTIONS"], list_unsubscribe="<https://n.co/u>")
+    assert matches(["promotions", "updates"], label_ids=["INBOX", "CATEGORY_UPDATES"])
+    # Never: outside the inbox, or a sender that failed authentication.
+    assert not matches(["updates"], label_ids=["CATEGORY_UPDATES"])
+    assert not matches(["updates"], label_ids=["INBOX", "CATEGORY_UPDATES"], sender_authenticated=False)
+
+
+def testChosenCategoriesDecideWhichMailAlerts(client, telegram):
+    user = createUser()
+    with database.sessionScope() as session:
+        accountId = createGmailAccount(session, user.id, "me@work.co").id
+    linkChat(client, user)
+    data = client.patch("/api/telegram", json={"alert_categories": ["updates", "updates", "newsletters"]}, headers=user.headers).json()["data"]
+    assert data["alert_categories"] == ["updates", "newsletters"]
+    assert data["alerts_enabled"] is True  # left out: unchanged
+
+    emails = [
+        notifierEmail(external_id="imp", subject="Board meeting", label_ids=["INBOX", "IMPORTANT"]),
+        notifierEmail(external_id="upd", subject="Your receipt", label_ids=["INBOX", "CATEGORY_UPDATES"]),
+        notifierEmail(external_id="news", subject="Weekly", label_ids=["INBOX", "CATEGORY_PROMOTIONS"], list_id="<w.co>"),
+        notifierEmail(external_id="sale", subject="Sale", label_ids=["INBOX", "CATEGORY_PROMOTIONS"]),
+    ]
+    telegram.clear()
+    with database.sessionScope() as session:
+        assert ImportantMailNotifier(session).notify(ConnectedAccountRepository(session).findById(accountId), emails) == 2
+    texts = sentTexts(telegram)
+    assert any("Your receipt" in text for text in texts) and any("Weekly" in text for text in texts)
+    assert not any("Board meeting" in text or "Sale" in text for text in texts)
+
+
+def testCategoriesAreValidated(client, telegram):
+    user = createUser()
+    assert client.patch("/api/telegram", json={"alert_categories": []}, headers=user.headers).status_code == 422
+    assert client.patch("/api/telegram", json={"alert_categories": ["spam"]}, headers=user.headers).status_code == 422
+    assert client.get("/api/telegram", headers=user.headers).json()["data"]["alert_categories"] == ["important"]
