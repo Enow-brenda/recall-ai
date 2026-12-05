@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import type { SourceDto } from '../api/dto/chatDto'
 import { useChat } from '../context/ChatContext'
+import { EmailPanelContext } from '../context/EmailPanelContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { ChatMessage } from '../components/ChatMessage'
 import { ConversationInput } from '../components/ConversationInput'
+import { EmailPanel } from '../components/EmailPanel'
 import { Icon } from '../components/Icon'
 import { BotAvatar } from '../components/Logo'
 
@@ -12,12 +15,18 @@ export function Chat() {
   const chat = useChat()
   const { t } = usePreferences()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [openSource, setOpenSource] = useState<SourceDto | null>(null)
+  const closePanel = useCallback(() => setOpenSource(null), [])
+  const panel = useMemo(() => ({ openSource, open: setOpenSource, close: closePanel }), [openSource, closePanel])
 
   useEffect(() => {
     if (conversationId && conversationId !== chat.activeConversationId) {
       void chat.selectConversation(conversationId)
     }
   }, [conversationId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An email opened from one chat does not follow you into another.
+  useEffect(closePanel, [chat.activeConversationId, closePanel])
 
   const activeMessages = chat.activeConversationId ? chat.messagesByConversation[chat.activeConversationId] : null
   const isEmpty = !activeMessages || activeMessages.length === 0
@@ -28,33 +37,38 @@ export function Chat() {
   }, [activeMessages, chat.streaming])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 md:px-7">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
-          {chat.indexing ? (
-            <IndexingState />
-          ) : isEmpty ? (
-            <EmptyState onSuggestion={(s) => void chat.sendMessage(s)} />
-          ) : (
-            <>
-              {activeMessages?.map((m, i) => (
-                <ChatMessage key={m.id} message={m} isLast={!chat.streaming && i === activeMessages.length - 1} />
-              ))}
-              {chat.streaming && <Thinking />}
-            </>
-          )}
-        </div>
-      </div>
+    <EmailPanelContext.Provider value={panel}>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 md:px-7">
+            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
+              {chat.indexing ? (
+                <IndexingState />
+              ) : isEmpty ? (
+                <EmptyState onSuggestion={(s) => void chat.sendMessage(s)} />
+              ) : (
+                <>
+                  {activeMessages?.map((m, i) => (
+                    <ChatMessage key={m.id} message={m} isLast={!chat.streaming && i === activeMessages.length - 1} />
+                  ))}
+                  {chat.streaming && <Thinking />}
+                </>
+              )}
+            </div>
+          </div>
 
-      <div className="bg-page pt-2">
-        <ConversationInput
-          onSend={(text, attachments) => void chat.sendMessage(text, attachments)}
-          disabled={chat.streaming || chat.indexing}
-          placeholder={isEmpty ? t.chat.ask : t.chat.askFollowUp}
-          footnote={t.chat.disclaimer}
-        />
+          <div className="bg-page pt-2">
+            <ConversationInput
+              onSend={(text, attachments) => void chat.sendMessage(text, attachments)}
+              disabled={chat.streaming || chat.indexing}
+              placeholder={isEmpty ? t.chat.ask : t.chat.askFollowUp}
+              footnote={t.chat.disclaimer}
+            />
+          </div>
+        </div>
+        {openSource && <EmailPanel key={openSource.refId} source={openSource} onClose={closePanel} />}
       </div>
-    </div>
+    </EmailPanelContext.Provider>
   )
 }
 

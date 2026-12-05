@@ -45,6 +45,11 @@ export class JsonReader {
     return value
   }
 
+  optionalNumber(key: string): number | null {
+    const value = this.data[key]
+    return value === undefined || value === null ? null : this.number(key)
+  }
+
   boolean(key: string): boolean {
     const value = this.data[key]
     if (typeof value !== 'boolean') throw new ApiContractError(this.at(key), 'a boolean')

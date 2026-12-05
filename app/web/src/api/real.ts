@@ -11,6 +11,7 @@ import {
   DeletedMessagesDto,
   TranscriptionDto,
 } from './dto/chatDto'
+import { EmailDetailDto } from './dto/emailDto'
 import { SubscriptionDto, UnsubscribeResultDto } from './dto/subscriptionDto'
 import { TelegramConnectDto, TelegramStatusDto } from './dto/telegramDto'
 import { UsageStatsDto, UserProfileDto } from './dto/userDto'
@@ -127,6 +128,9 @@ export const realApi: Api = {
     connect: () => request('POST', '/telegram/connect', TelegramConnectDto.fromJson),
     update: (settingsRequest) => request('PATCH', '/telegram', TelegramStatusDto.fromJson, settingsRequest),
     disconnect: () => request('DELETE', '/telegram', TelegramStatusDto.fromJson),
+  },
+  emails: {
+    get: (sourceId) => request('GET', `/emails/${encodeURIComponent(sourceId)}`, EmailDetailDto.fromJson),
   },
   subscriptions: {
     list: () => request('GET', '/subscriptions', listOf(SubscriptionDto.fromJson)),

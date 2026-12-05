@@ -11,6 +11,7 @@ from app.modules.accounts.routes.accountsRoutes import accountsRouter
 from app.modules.auth.routes.authRoutes import authRouter
 from app.modules.chat.routes.chatRoutes import chatRouter
 from app.modules.chat.routes.conversationRoutes import conversationsRouter
+from app.modules.mail.routes.emailRoutes import emailsRouter
 from app.modules.mail.routes.gmailPushRoutes import gmailPushRouter
 from app.modules.mail.routes.subscriptionRoutes import subscriptionsRouter
 from app.modules.support.routes.supportRoutes import supportRouter
@@ -24,7 +25,7 @@ TAGS_METADATA = [
     {"name": "Conversations", "description": "Conversation listing, creation and history"},
     {"name": "Chat", "description": "Send a question and get a cited answer"},
     {"name": "Support", "description": "Contact form"},
-    {"name": "Mail", "description": "Gmail push notifications (called by Google Pub/Sub)"},
+    {"name": "Mail", "description": "Read a stored email; Gmail push notifications (called by Google Pub/Sub)"},
     {"name": "Subscriptions", "description": "Mailing lists in the inbox and one-click unsubscribe"},
     {"name": "Telegram", "description": "Link a Telegram chat: ask questions there and get important-mail alerts"},
 ]
@@ -38,6 +39,7 @@ MODULE_ROUTERS = [
     supportRouter,
     gmailPushRouter,
     subscriptionsRouter,
+    emailsRouter,
     telegramRouter,
 ]
 

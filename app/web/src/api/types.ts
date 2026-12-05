@@ -10,6 +10,7 @@ import type {
   EditMessageDto,
   TranscriptionDto,
 } from './dto/chatDto'
+import type { EmailDetailDto } from './dto/emailDto'
 import type { SubscriptionDto, UnsubscribeRequestDto, UnsubscribeResultDto } from './dto/subscriptionDto'
 import type { SupportRequestDto } from './dto/supportDto'
 import type { TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto } from './dto/telegramDto'
@@ -57,6 +58,10 @@ export interface Api {
     connect: () => Promise<TelegramConnectDto>
     update: (request: TelegramSettingsDto) => Promise<TelegramStatusDto>
     disconnect: () => Promise<TelegramStatusDto>
+  }
+  emails: {
+    /** The whole email behind a chat source (`SourceDto.refId`: an email or one of its attachments). */
+    get: (sourceId: string) => Promise<EmailDetailDto>
   }
   subscriptions: {
     list: () => Promise<SubscriptionDto[]>

@@ -3,6 +3,7 @@ import type { ComponentPropsWithoutRef, KeyboardEvent, ReactNode } from 'react'
 import Markdown from 'react-markdown'
 import type { AttachmentDto, ChatMessageDto, SourceDto } from '../api/dto/chatDto'
 import { useChat } from '../context/ChatContext'
+import { useEmailPanel } from '../context/EmailPanelContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { BotAvatar } from './Logo'
 import { Icon } from './Icon'
@@ -443,30 +444,52 @@ function AttachmentTile({ attachment, onRemove }: { attachment: AttachmentDto; o
 
 function SourceCard({ index, source }: { index: number; source: SourceDto }) {
   const { t } = usePreferences()
+  const panel = useEmailPanel()
   const kind = source.type === 'attachment' ? t.chat.attachment : source.type === 'link' ? t.chat.link : t.chat.email
   const title =
     source.subject ??
     (source.type === 'link' && source.url ? hostname(source.url) : source.snippet.slice(0, 80))
   const meta = [source.sender, source.accountLabel].filter(Boolean).join(' · ')
+  const canRead = panel !== null && source.type !== 'link'
+  const isOpen = canRead && panel.openSource?.refId === source.refId
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-[14px] border border-line bg-raised px-4 py-3.5" title={source.snippet}>
+    <div
+      className={`flex min-w-0 flex-col gap-1 rounded-[14px] border bg-raised px-4 py-3.5 ${isOpen ? 'border-accent' : 'border-line'}`}
+      title={source.snippet}
+    >
       <span className="flex items-center gap-2 text-[12px] text-muted">
         <span className="font-mono text-accent-text">{index + 1}</span>
         {kind}
       </span>
       <span className="truncate text-[14px] font-semibold">{title}</span>
       {meta && <span className="truncate text-[13px] text-muted">{meta}</span>}
-      {source.url && (
-        <a
-          href={source.url}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-1.5 inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent-text"
-        >
-          {source.type === 'link' ? t.chat.openLink : t.chat.open}
-          <Icon name="open_in_new" size={13} />
-        </a>
+      {(canRead || source.url) && (
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1">
+          {canRead && (
+            <button
+              type="button"
+              onClick={() => (isOpen ? panel.close() : panel.open(source))}
+              title={t.chat.readHereHint}
+              aria-pressed={isOpen}
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-text"
+            >
+              <Icon name="right_panel_open" size={14} />
+              {t.chat.readHere}
+            </button>
+          )}
+          {source.url && (
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-text"
+            >
+              {source.type === 'link' ? t.chat.openLink : t.chat.open}
+              <Icon name="open_in_new" size={13} />
+            </a>
+          )}
+        </span>
       )}
     </div>
   )

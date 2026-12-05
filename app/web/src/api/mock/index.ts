@@ -2,6 +2,7 @@ import type { Api } from '../types'
 import { readList } from '../json'
 import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
 import { AttachmentDto, ChatMessageDto, ChatResponseDto, ConversationDto, DeletedMessagesDto, TranscriptionDto } from '../dto/chatDto'
+import { EmailDetailDto } from '../dto/emailDto'
 import { SubscriptionDto, UnsubscribeResultDto } from '../dto/subscriptionDto'
 import { TelegramConnectDto, TelegramStatusDto } from '../dto/telegramDto'
 import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
@@ -242,6 +243,29 @@ export const mockApi: Api = {
       await delay(300)
       Object.assign(MOCK_TELEGRAM, { linked: false, username: null })
       return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
+    },
+  },
+
+  emails: {
+    async get(sourceId) {
+      await delay(350)
+      const sources = [...MOCK_MESSAGES('sample'), ...MOCK_ASSISTANT_REPLIES].flatMap((m) => m.sources ?? [])
+      const source = sources.find((s) => s.ref_id === sourceId && s.subject) ?? sources.find((s) => s.ref_id === sourceId)
+      if (!source) throw new Error('Email not found')
+      const isAttachment = source.type === 'attachment'
+      return EmailDetailDto.fromJson({
+        id: sourceId,
+        account_label: source.account_label ?? null,
+        subject: source.subject ?? 'Your documents',
+        sender: source.sender ?? 'Air Atlas <noreply@airatlas.com>',
+        sent_at: nowIso(),
+        body: `Hello Brenda,\n\n${source.snippet.replace(/…/g, '')}\n\nThe full details are below. Reply to this email if anything looks wrong.\n\nKind regards,\nThe team`,
+        body_format: 'text',
+        url: source.url ?? 'https://mail.google.com/mail/u/0/#inbox/sample',
+        attachments: isAttachment ? [{ id: sourceId, filename: source.snippet.split(' ')[0], mime_type: 'application/pdf', size_bytes: 182_400 }] : [],
+        links: source.type === 'link' && source.url ? [{ url: source.url, domain: new URL(source.url).hostname }] : [],
+        focus_attachment_id: isAttachment ? sourceId : null,
+      })
     },
   },
 
