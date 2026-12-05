@@ -134,3 +134,27 @@ export interface ChatResponse {
   question: ChatMessage
   message: ChatMessage
 }
+
+/* ------------------------------------------------------------------ */
+/* Telegram and subscriptions                                          */
+/* ------------------------------------------------------------------ */
+
+export interface TelegramStatus {
+  available: boolean
+  linked: boolean
+  username: string | null
+  alerts_enabled: boolean
+  bot_username: string | null
+}
+
+export interface Subscription {
+  account_id: UUID
+  account_label: string | null
+  sender_address: string
+  sender_name: string | null
+  email_count: number
+  last_subject: string | null
+  last_sent_at: ISOString
+  option: 'one_click' | 'link' | 'mailto' | 'none'
+  unsubscribed_at: ISOString | null
+}

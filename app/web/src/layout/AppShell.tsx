@@ -60,8 +60,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const isSettings = location.pathname.startsWith('/settings')
+  const isSubscriptions = location.pathname.startsWith('/subscriptions')
   const activeConversation = chat.conversations.find((c) => c.id === chat.activeConversationId)
-  const title = isSettings ? t.shell.settings : (activeConversation?.title ?? t.shell.newChat)
+  const title = isSettings
+    ? t.shell.settings
+    : isSubscriptions
+      ? t.shell.subscriptions
+      : (activeConversation?.title ?? t.shell.newChat)
 
   const handleSelectConversation = (id: string) => {
     void chat.selectConversation(id)
@@ -79,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         creatingConversation={chat.creatingConversation}
         selectingConversationId={chat.selectingConversationId}
         settingsActive={isSettings}
+        subscriptionsActive={isSubscriptions}
         onNewChat={() => {
           void chat.newChat()
           navigate('/chat')
@@ -88,6 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         onToggleAccount={(id, checked) => void chat.toggleAccount(id, checked)}
         onOpenAccounts={() => ui.openModal('accounts')}
         onOpenSettings={() => navigate('/settings')}
+        onOpenSubscriptions={() => navigate('/subscriptions')}
         onOpenHelp={() => ui.openModal('help')}
         onHome={() => navigate('/')}
         open={menuOpen}
@@ -111,7 +118,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <LanguageSwitch />
         <ThemeToggle />
-        {!isSettings && activeConversation && (
+        {!isSettings && !isSubscriptions && activeConversation && (
           <button
             type="button"
             onClick={() => openDeleteConfirm(activeConversation)}

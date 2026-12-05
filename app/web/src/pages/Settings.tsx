@@ -11,6 +11,7 @@ import { useUI } from '../context/UIContext'
 import { Icon } from '../components/Icon'
 import { ProgressBar } from '../components/ProgressBar'
 import { Segmented, Spinner } from '../components/Controls'
+import { TelegramSection } from '../components/TelegramSection'
 import { ToggleSwitch } from '../components/ToggleSwitch'
 
 export function Settings() {
@@ -204,6 +205,8 @@ export function Settings() {
           ))}
         </ul>
       </Section>
+
+      <TelegramSection />
 
       <Section title={t.settings.indexed}>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">

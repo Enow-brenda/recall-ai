@@ -74,6 +74,7 @@ class FakeGmailMessage:
     attachmentName: str | None = "notes.txt"
     attachmentText: str = "quarterly numbers inside"
     headers: dict = field(default_factory=dict)
+    labels: list[str] | None = None
 
 
 class FakeGmailApi:
@@ -126,7 +127,10 @@ class FakeGmailApi:
         parts = [{"mimeType": "text/plain", "body": {"data": encode(message.body)}}]
         if message.attachmentName:
             parts.append({"filename": message.attachmentName, "mimeType": "text/plain", "body": {"attachmentId": "a1", "size": 24}})
-        return _Call({"threadId": "t-" + message.id, "historyId": self.historyId, "payload": {"headers": headers, "parts": parts}})
+        result = {"threadId": "t-" + message.id, "historyId": self.historyId, "payload": {"headers": headers, "parts": parts}}
+        if message.labels is not None:
+            result["labelIds"] = message.labels
+        return _Call(result)
 
     def getProfile(self, **kwargs):
         return _Call({"historyId": self.historyId, "emailAddress": "user@example.com"})

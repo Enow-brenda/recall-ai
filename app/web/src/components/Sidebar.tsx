@@ -18,12 +18,14 @@ interface SidebarProps {
   creatingConversation: boolean
   selectingConversationId: string | null
   settingsActive: boolean
+  subscriptionsActive: boolean
   onNewChat: () => void
   onSelectConversation: (id: string) => void
   onDeleteConversation: (conversation: ConversationDto) => void
   onToggleAccount: (id: string, checked: boolean) => void
   onOpenAccounts: () => void
   onOpenSettings: () => void
+  onOpenSubscriptions: () => void
   onOpenHelp: () => void
   onHome: () => void
   open: boolean
@@ -39,12 +41,14 @@ export function Sidebar({
   creatingConversation,
   selectingConversationId,
   settingsActive,
+  subscriptionsActive,
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
   onToggleAccount,
   onOpenAccounts,
   onOpenSettings,
+  onOpenSubscriptions,
   onOpenHelp,
   onHome,
   open,
@@ -106,7 +110,7 @@ export function Sidebar({
           <div key={group.label} className="mb-2 flex flex-col gap-0.5">
             <span className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">{group.label}</span>
             {group.items.map((c) => {
-              const active = activeConversationId === c.id && !settingsActive
+              const active = activeConversationId === c.id && !settingsActive && !subscriptionsActive
               return (
                 <div
                   key={c.id}
@@ -178,6 +182,20 @@ export function Sidebar({
           <Icon name="alternate_email" size={17} className="text-muted" />
           {t.sidebar.accounts}
           <span className="ml-auto font-mono text-[12px] text-muted">{accounts.length}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onOpenSubscriptions()
+            onClose()
+          }}
+          aria-current={subscriptionsActive ? 'page' : undefined}
+          className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-[13.5px] text-ink transition-colors hover:bg-raised ${
+            subscriptionsActive ? 'bg-raised' : ''
+          }`}
+        >
+          <Icon name="unsubscribe" size={17} className="text-muted" />
+          {t.sidebar.subscriptions}
         </button>
         <button
           type="button"

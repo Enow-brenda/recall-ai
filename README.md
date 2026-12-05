@@ -16,6 +16,8 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 - **Conversation history** — sidebar with past chats, new-chat, load-history, and delete-conversation
 - **Usage gating & storage stats** — daily query quota per plan (free/pro) resetting at UTC, plus live counts of emails/attachments/links on the Settings page
 - **Smart weak-match handling** — greetings and queries with no relevant matches get honest responses instead of fabricated cited sources (tunable `SEARCH_MIN_SIMILARITY`)
+- **Telegram** — link a Telegram chat from Settings; ask Recall questions there (same search, quota and history as the web chat) and get a message when important mail arrives (Gmail's Important label, minus newsletters and promotions)
+- **One-click unsubscribe** — the *Mailing lists* page groups newsletter senders by inbox; Recall unsubscribes for you when the sender supports RFC 8058 one-click, and otherwise opens the sender's unsubscribe page or email
 - **Contact form** — `POST /support` delivers the message to your inbox via Gmail SMTP (rate-limited)
 - **Sample-data mode** — the web module can run on built-in sample data for UI work, no database or Google account needed
 
@@ -28,7 +30,7 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 | Embeddings | Google Gemini (`gemini-embedding-001`) |
 | Chat LLM | [OpenRouter](https://openrouter.ai) `openrouter/free` primary, Gemini fallback (fails over per model on daily quota) |
 | Auth | Google OAuth 2.0, JWT in an httpOnly same-site cookie |
-| Integrations | Gmail API, Gmail SMTP (support form) |
+| Integrations | Gmail API, Gmail SMTP (support form), Telegram Bot API (webhook) |
 | Web module (`app/web`) | React 19, Vite 8, TypeScript, Tailwind CSS 4, react-router; English and French; every API response parsed into validated DTO classes |
 | Deploy | One FastAPI service on a VPS: `/api` and the web app at `/`, Caddy in front for HTTPS — see [docs/DEPLOY.md](docs/DEPLOY.md) |
 
@@ -48,7 +50,7 @@ controllers and routes.
 recall-ai/
 ├── pyproject.toml, uv.lock     # Python dependencies (uv only)
 ├── alembic/  alembic.ini       # migrations
-├── scripts/seedProviders.py   # creates providers and plans (safe to re-run)
+├── scripts/                    # seedProviders.py (providers, plans), setTelegramWebhook.py
 ├── app/
 │   ├── main.py                 # createApp(): /api routers + the web app at /
 │   ├── core/                   # Settings, Database class, ModelBase, ApiResponseDto,
@@ -57,8 +59,10 @@ recall-ai/
 │   │   ├── auth/               # Google OAuth, sessions, current-user dependency
 │   │   ├── users/              # User, Plan; profile, stats, quota, deletion
 │   │   ├── accounts/           # Provider, ConnectedAccount, OAuthCredentials
-│   │   ├── mail/               # Email, Attachment, Link; Gmail sync, embeddings, text extraction
+│   │   ├── mail/               # Email, Attachment, Link, Unsubscribe; Gmail sync, embeddings,
+│   │   │                       # text extraction, mailing lists and one-click unsubscribe
 │   │   ├── chat/               # Conversation, Message; search, LLM, answers with sources
+│   │   ├── telegram/           # TelegramLink; bot webhook, linking, important-mail alerts
 │   │   └── support/            # contact form (SMTP, rate limit)
 │   │       (each: models/ dto/ repositories/ services/ controllers/ routes/ as needed)
 │   └── web/                    # the web module (React + Vite), built to app/web/dist
@@ -141,6 +145,8 @@ All endpoints live under `/api`.
 | `/api/chat` | POST | Ask a question → grounded answer with sources |
 | `/api/users` | GET `/me`, GET `/me/stats`, DELETE `/me` | Profile, usage and storage stats, account deletion |
 | `/api/support` | POST | Rate-limited contact form → email |
+| `/api/subscriptions` | GET `""`, POST `/unsubscribe` | Mailing-list senders; one-click unsubscribe or the link to finish |
+| `/api/telegram` | GET, PATCH, DELETE `""`, POST `/connect`, POST `/webhook` | Telegram link status, alerts switch, one-time link; the webhook is called by Telegram |
 
 ## Deployment
 
@@ -156,7 +162,7 @@ Updates are `./deploy/deploy.sh dev`.
 - [x] Redesign — black/white/orange UI, English and French, new logo, landing animations
 - [x] Single service — one FastAPI project serving the API and the web module (`app/web`); typed DTOs on both sides; uv; VPS deploy files
 - [x] Worker — Postgres job queue and worker process, full-history and incremental Gmail sync, real-time Gmail push, test suite
-- [ ] Next — Telegram, important-mail alerts, unsubscribe
+- [x] Telegram and unsubscribe — Telegram bot (questions + important-mail alerts), mailing-lists page with one-click unsubscribe
 
 ## License
 

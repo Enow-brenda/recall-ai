@@ -12,7 +12,9 @@ from app.modules.auth.routes.authRoutes import authRouter
 from app.modules.chat.routes.chatRoutes import chatRouter
 from app.modules.chat.routes.conversationRoutes import conversationsRouter
 from app.modules.mail.routes.gmailPushRoutes import gmailPushRouter
+from app.modules.mail.routes.subscriptionRoutes import subscriptionsRouter
 from app.modules.support.routes.supportRoutes import supportRouter
+from app.modules.telegram.routes.telegramRoutes import telegramRouter
 from app.modules.users.routes.userRoutes import usersRouter
 
 TAGS_METADATA = [
@@ -23,9 +25,21 @@ TAGS_METADATA = [
     {"name": "Chat", "description": "Send a question and get a cited answer"},
     {"name": "Support", "description": "Contact form"},
     {"name": "Mail", "description": "Gmail push notifications (called by Google Pub/Sub)"},
+    {"name": "Subscriptions", "description": "Mailing lists in the inbox and one-click unsubscribe"},
+    {"name": "Telegram", "description": "Link a Telegram chat: ask questions there and get important-mail alerts"},
 ]
 
-MODULE_ROUTERS = [usersRouter, authRouter, accountsRouter, conversationsRouter, chatRouter, supportRouter, gmailPushRouter]
+MODULE_ROUTERS = [
+    usersRouter,
+    authRouter,
+    accountsRouter,
+    conversationsRouter,
+    chatRouter,
+    supportRouter,
+    gmailPushRouter,
+    subscriptionsRouter,
+    telegramRouter,
+]
 
 
 def createApp() -> FastAPI:

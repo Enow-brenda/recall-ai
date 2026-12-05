@@ -29,14 +29,15 @@ class EmailRepository:
         query = select(Email).where(Email.account_id == accountId).order_by(Email.external_id)
         return list(self.session.scalars(query))
 
-    def addAll(self, emails: Sequence[Email]) -> int:
-        """Save emails (with their attachments and links); skips ones stored meanwhile."""
-        saved = 0
+    def addNew(self, emails: Sequence[Email]) -> list[Email]:
+        """Save emails (with their attachments and links); skips ones stored meanwhile.
+        Returns the emails that were saved."""
+        saved: list[Email] = []
         for email in emails:
             try:
                 with self.session.begin_nested():
                     self.session.add(email)
-                saved += 1
+                saved.append(email)
             except IntegrityError:
                 logger.info("Email %s already stored, skipping", email.external_id)
         return saved

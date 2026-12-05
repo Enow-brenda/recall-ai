@@ -11,6 +11,8 @@ import {
   DeletedMessagesDto,
   TranscriptionDto,
 } from './dto/chatDto'
+import { SubscriptionDto, UnsubscribeResultDto } from './dto/subscriptionDto'
+import { TelegramConnectDto, TelegramStatusDto } from './dto/telegramDto'
 import { UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 const NETWORK_ERROR_STATUS = 0
@@ -119,5 +121,16 @@ export const realApi: Api = {
   },
   support: {
     send: (supportRequest) => requestNothing('POST', '/support', supportRequest),
+  },
+  telegram: {
+    status: () => request('GET', '/telegram', TelegramStatusDto.fromJson),
+    connect: () => request('POST', '/telegram/connect', TelegramConnectDto.fromJson),
+    update: (settingsRequest) => request('PATCH', '/telegram', TelegramStatusDto.fromJson, settingsRequest),
+    disconnect: () => request('DELETE', '/telegram', TelegramStatusDto.fromJson),
+  },
+  subscriptions: {
+    list: () => request('GET', '/subscriptions', listOf(SubscriptionDto.fromJson)),
+    unsubscribe: (unsubscribeRequest) =>
+      request('POST', '/subscriptions/unsubscribe', UnsubscribeResultDto.fromJson, unsubscribeRequest),
   },
 }
