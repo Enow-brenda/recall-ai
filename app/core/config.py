@@ -80,11 +80,21 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     support_recipient: str = ""
 
+    # Telegram bot (optional). Token from @BotFather; the username is the bot's
+    # @name without the @. Telegram calls /api/telegram/webhook and proves it
+    # with the secret (scripts/setTelegramWebhook.py registers both).
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
+
     def isProduction(self) -> bool:
         return self.environment == PRODUCTION_ENVIRONMENT
 
     def oauthRedirectUri(self) -> str:
         return self.oauth_redirect_uri or f"{self.public_url.rstrip('/')}{API_PREFIX}/auth/callback"
+
+    def telegramEnabled(self) -> bool:
+        return bool(self.telegram_bot_token and self.telegram_bot_username and self.telegram_webhook_secret)
 
     def cookieSecure(self) -> bool:
         return self.auth_cookie_secure if self.auth_cookie_secure is not None else self.isProduction()

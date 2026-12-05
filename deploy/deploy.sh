@@ -27,6 +27,9 @@ echo "==> Migrating database"
 uv run --frozen --no-sync alembic upgrade head
 uv run --frozen --no-sync python scripts/seedProviders.py
 
+echo "==> Telegram webhook"
+uv run --frozen --no-sync python scripts/setTelegramWebhook.py --if-configured || echo "Telegram webhook not updated (see above)" >&2
+
 echo "==> Restarting"
 sudo systemctl restart recall recall-worker
 sleep 2

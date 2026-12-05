@@ -10,9 +10,11 @@ from app.modules.jobs.models.job import Job
 from app.modules.mail.models.attachment import Attachment
 from app.modules.mail.models.email import Email
 from app.modules.mail.models.link import Link
+from app.modules.mail.models.unsubscribe import Unsubscribe
+from app.modules.telegram.models.telegramLink import TelegramLink
 from app.modules.users.models.plan import Plan
 from app.modules.users.models.user import User
 
-ALL_MODELS = [Plan, User, Provider, ConnectedAccount, Email, Attachment, Link, Conversation, Message, ChatUpload, Job]
+ALL_MODELS = [Plan, User, Provider, ConnectedAccount, Email, Attachment, Link, Conversation, Message, ChatUpload, Job, TelegramLink, Unsubscribe]
 
 metadata = ModelBase.metadata

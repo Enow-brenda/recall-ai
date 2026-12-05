@@ -4,6 +4,8 @@ import type {
   Conversation,
   ProviderInfo,
   Source,
+  Subscription,
+  TelegramStatus,
   UsageStats,
   UserProfile,
 } from './wireTypes'
@@ -193,5 +195,50 @@ export const MOCK_ASSISTANT_REPLIES: AssistantReply[] = [
         url: 'https://safistudio.co/pay',
       },
     ],
+  },
+]
+export const MOCK_TELEGRAM: TelegramStatus = {
+  available: true,
+  linked: false,
+  username: null,
+  alerts_enabled: true,
+  bot_username: 'RecallInboxBot',
+}
+
+const daysAgo = (days: number) => new Date(Date.now() - 1000 * 60 * 60 * 24 * days).toISOString()
+
+export const MOCK_SUBSCRIPTIONS: Subscription[] = [
+  {
+    account_id: 'acct_work_001',
+    account_label: 'Work Gmail',
+    sender_address: 'news@designweekly.io',
+    sender_name: 'Design Weekly',
+    email_count: 48,
+    last_subject: 'Ten type pairings for 2027',
+    last_sent_at: daysAgo(1),
+    option: 'one_click',
+    unsubscribed_at: null,
+  },
+  {
+    account_id: 'acct_work_001',
+    account_label: 'Work Gmail',
+    sender_address: 'deals@shopmart.com',
+    sender_name: 'ShopMart',
+    email_count: 31,
+    last_subject: 'Last chance: 40% off everything',
+    last_sent_at: daysAgo(2),
+    option: 'link',
+    unsubscribed_at: null,
+  },
+  {
+    account_id: 'acct_personal_002',
+    account_label: 'Personal Gmail',
+    sender_address: 'club@runners.org',
+    sender_name: 'City Runners Club',
+    email_count: 9,
+    last_subject: 'Sunday long run route',
+    last_sent_at: daysAgo(6),
+    option: 'mailto',
+    unsubscribed_at: null,
   },
 ]

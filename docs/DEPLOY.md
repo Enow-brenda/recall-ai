@@ -153,6 +153,40 @@ away) and renews each one a day before its 7-day expiry. A push only queues a
 sync; the worker reads what changed from Gmail's history, so a lost or
 repeated notification costs nothing.
 
+## 8. Telegram (optional)
+
+Lets people ask Recall from Telegram and get a message when important mail
+arrives. Telegram only calls HTTPS addresses, so this needs the production
+`PUBLIC_URL`.
+
+1. In Telegram, talk to [@BotFather](https://t.me/BotFather): `/newbot`, pick a
+   name and a username ending in `bot`. It gives you a token.
+2. Add to `/srv/recall/app/.env`:
+
+   ```
+   TELEGRAM_BOT_TOKEN=<the token from BotFather>
+   TELEGRAM_BOT_USERNAME=<the bot's username, without @>
+   TELEGRAM_WEBHOOK_SECRET=<openssl rand -hex 24>
+   ```
+
+3. Register the webhook and the command menu, then restart:
+
+   ```bash
+   uv run python scripts/setTelegramWebhook.py
+   sudo systemctl restart recall recall-worker
+   ```
+
+   `deploy/deploy.sh` re-registers it on every deploy, so later changes to the
+   secret or the address are picked up automatically.
+
+Each user then opens **Settings → Telegram → Connect Telegram**, which opens
+the bot with a one-time link (valid 15 minutes). Questions sent to the bot use
+the same search, quota and conversation history as the web chat (`/new` starts
+a new conversation). Alerts are sent by the worker after an incremental sync,
+for new inbox mail that Gmail labels Important, leaving out newsletters,
+promotions and senders that failed DKIM/SPF; the first full sync of an inbox
+never alerts.
+
 ## Local development
 
 ```bash

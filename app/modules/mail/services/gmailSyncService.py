@@ -33,6 +33,9 @@ class GmailSyncService:
         self.parser = GmailMessageParser()
         self.embedder = EmailEmbedder()
         self.gmailApis = GmailApiFactory()
+        # Emails saved by an incremental sync (mail that just arrived), for alerts.
+        # Empty after a full sync, which reads old mail.
+        self.arrivedEmails: list[Email] = []
 
     def syncAccount(self, account: ConnectedAccount) -> int:
         """Store the messages not stored yet. Each chunk is committed as it is
@@ -46,6 +49,8 @@ class GmailSyncService:
             messageIds = self._listMessageIds(gmailApi, settings.max_sync_messages)
         else:
             messageIds, historyId = changes
+        incremental = changes is not None
+        self.arrivedEmails = []
         stored = self.emails.findStoredExternalIds(account.id, messageIds)
         newIds = [messageId for messageId in messageIds if messageId not in stored]
 
@@ -55,19 +60,22 @@ class GmailSyncService:
 
         saved = 0
         for start in range(0, len(newIds), SAVE_CHUNK_SIZE):
-            saved += self._saveMessages(account, gmailApi, newIds[start : start + SAVE_CHUNK_SIZE])
+            savedEmails = self._saveMessages(account, gmailApi, newIds[start : start + SAVE_CHUNK_SIZE])
+            saved += len(savedEmails)
+            if incremental:
+                self.arrivedEmails += savedEmails
         account.history_id = historyId
         self.session.commit()
         return saved
 
-    def _saveMessages(self, account: ConnectedAccount, gmailApi, messageIds: list[str]) -> int:
+    def _saveMessages(self, account: ConnectedAccount, gmailApi, messageIds: list[str]) -> list[Email]:
         emails: list[Email] = []
         for messageId in messageIds:
             raw = self._fetchMessage(gmailApi, messageId)
             if raw is not None:
                 emails.append(self.parser.parse(account.user_id, account.id, messageId, raw, gmailApi))
         self.embedder.embedAll(emails)
-        saved = self.emails.addAll(emails)
+        saved = self.emails.addNew(emails)
         self.session.commit()
         return saved
 

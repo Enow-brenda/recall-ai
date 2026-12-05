@@ -2,6 +2,8 @@ import type { Api } from '../types'
 import { readList } from '../json'
 import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
 import { AttachmentDto, ChatMessageDto, ChatResponseDto, ConversationDto, DeletedMessagesDto, TranscriptionDto } from '../dto/chatDto'
+import { SubscriptionDto, UnsubscribeResultDto } from '../dto/subscriptionDto'
+import { TelegramConnectDto, TelegramStatusDto } from '../dto/telegramDto'
 import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
 import type { Attachment, ChatMessage, Conversation } from './wireTypes'
 import {
@@ -11,6 +13,8 @@ import {
   MOCK_MESSAGES,
   MOCK_PROVIDERS,
   MOCK_STATS,
+  MOCK_SUBSCRIPTIONS,
+  MOCK_TELEGRAM,
   MOCK_USER,
 } from './data'
 
@@ -214,6 +218,47 @@ export const mockApi: Api = {
   support: {
     async send() {
       await delay(900)
+    },
+  },
+
+  telegram: {
+    async status() {
+      await delay(300)
+      return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
+    },
+    async connect() {
+      await delay(400)
+      // Sample data: pretend the user finished in Telegram right away.
+      Object.assign(MOCK_TELEGRAM, { linked: true, username: 'brenda_enow' })
+      return TelegramConnectDto.fromJson({ url: `https://t.me/${MOCK_TELEGRAM.bot_username}?start=sample`, expires_in_seconds: 900 })
+    },
+    async update(request) {
+      await delay(300)
+      MOCK_TELEGRAM.alerts_enabled = request.alertsEnabled
+      return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
+    },
+    async disconnect() {
+      await delay(300)
+      Object.assign(MOCK_TELEGRAM, { linked: false, username: null })
+      return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
+    },
+  },
+
+  subscriptions: {
+    async list() {
+      await delay(400)
+      return readList(MOCK_SUBSCRIPTIONS, SubscriptionDto.fromJson)
+    },
+    async unsubscribe(request) {
+      await delay(700)
+      const subscription = MOCK_SUBSCRIPTIONS.find(
+        (s) => s.account_id === request.accountId && s.sender_address === request.senderAddress,
+      )
+      if (!subscription) throw new Error('No mailing list from this sender')
+      subscription.unsubscribed_at = nowIso()
+      const outcome = { one_click: 'unsubscribed', link: 'open_link', mailto: 'open_mailto', none: 'unsubscribed' }[subscription.option]
+      const url = { one_click: null, link: 'https://example.com/unsubscribe', mailto: 'mailto:leave@example.com', none: null }[subscription.option]
+      return UnsubscribeResultDto.fromJson({ outcome, url, subscription })
     },
   },
 }
