@@ -185,9 +185,10 @@ Each user then opens **Settings → Telegram → Connect Telegram**, which opens
 the bot with a one-time link (valid 15 minutes). Questions sent to the bot use
 the same search, quota and conversation history as the web chat (`/new` starts
 a new conversation). Alerts are sent by the worker after an incremental sync,
-for new inbox mail that Gmail labels Important, leaving out newsletters,
-promotions and senders that failed DKIM/SPF; the first full sync of an inbox
-never alerts.
+for new inbox mail in the categories each user picks in Settings (Important,
+Primary, Updates, Social, Promotions, Forums, Newsletters; default Important),
+never for senders that failed DKIM/SPF; the first full sync of an inbox never
+alerts.
 
 ## Local development
 

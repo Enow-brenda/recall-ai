@@ -234,7 +234,8 @@ export const mockApi: Api = {
     },
     async update(request) {
       await delay(300)
-      MOCK_TELEGRAM.alerts_enabled = request.alertsEnabled
+      if (request.alertsEnabled !== null) MOCK_TELEGRAM.alerts_enabled = request.alertsEnabled
+      if (request.alertCategories !== null) MOCK_TELEGRAM.alert_categories = [...request.alertCategories]
       return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
     },
     async disconnect() {

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import ServiceUnavailableError
-from app.modules.telegram.dto.telegramDto import TelegramConnectDto, TelegramStatusDto
+from app.modules.telegram.dto.telegramDto import TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto
 from app.modules.telegram.models.telegramLink import TelegramLink
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 
@@ -60,9 +60,12 @@ class TelegramLinkService:
         self.session.commit()
         return link
 
-    def setAlerts(self, userId: uuid.UUID, enabled: bool) -> TelegramStatusDto:
+    def updateSettings(self, userId: uuid.UUID, request: TelegramSettingsDto) -> TelegramStatusDto:
         link = self.links.findForUser(userId) or self.links.add(TelegramLink(user_id=userId))
-        link.alerts_enabled = enabled
+        if request.alerts_enabled is not None:
+            link.alerts_enabled = request.alerts_enabled
+        if request.alert_categories is not None:
+            link.alert_categories = [category.value for category in request.alert_categories]
         self.session.commit()
         return self.status(userId)
 

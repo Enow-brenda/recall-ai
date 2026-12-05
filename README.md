@@ -16,7 +16,7 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 - **Conversation history** — sidebar with past chats, new-chat, load-history, and delete-conversation
 - **Usage gating & storage stats** — daily query quota per plan (free/pro) resetting at UTC, plus live counts of emails/attachments/links on the Settings page
 - **Smart weak-match handling** — greetings and queries with no relevant matches get honest responses instead of fabricated cited sources (tunable `SEARCH_MIN_SIMILARITY`)
-- **Telegram** — link a Telegram chat from Settings; ask Recall questions there (same search, quota and history as the web chat) and get a message when important mail arrives (Gmail's Important label, minus newsletters and promotions)
+- **Telegram** — link a Telegram chat from Settings; ask Recall questions there (same search, quota and history as the web chat) and get a message when new mail arrives in the categories you choose (Important, Primary, Updates, Social, Promotions, Forums, Newsletters)
 - **One-click unsubscribe** — the *Mailing lists* page groups newsletter senders by inbox; Recall unsubscribes for you when the sender supports RFC 8058 one-click, and otherwise opens the sender's unsubscribe page or email
 - **Contact form** — `POST /support` delivers the message to your inbox via Gmail SMTP (rate-limited)
 - **Sample-data mode** — the web module can run on built-in sample data for UI work, no database or Google account needed
