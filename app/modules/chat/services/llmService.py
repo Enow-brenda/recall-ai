@@ -7,7 +7,7 @@ is unavailable or hits its daily quota (429). Embeddings always use Gemini.
 import enum
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -57,6 +57,35 @@ class LlmSource:
     snippet: str
 
 
+@dataclass
+class LlmAttachment:
+    """A file the user attached. Images and PDFs go to the model as bytes, others as text."""
+
+    filename: str
+    mimeType: str
+    data: bytes | None = None
+    text: str | None = None
+
+
+@dataclass
+class _Media:
+    data: bytes
+    mimeType: str
+
+
+@dataclass
+class _Prompt:
+    text: str
+    media: list[_Media] = field(default_factory=list)
+
+
+TRANSCRIBE_PROMPT = (
+    "Transcribe this voice message exactly as spoken, in its original language. "
+    "Reply with ONLY the transcript, no quotes or notes. If nothing is said, reply with nothing."
+)
+ATTACHMENT_TEXT_CHARS = 6000
+
+
 class LlmService:
     _availableModels: list[str] | None = None
 
@@ -80,10 +109,12 @@ class LlmService:
         except Exception:
             return question
 
-    def answer(self, question: str, sources: Sequence[LlmSource]) -> str:
-        """Cited answer over numbered sources [1..n]. Empty when there are no sources."""
-        if not sources:
+    def answer(self, question: str, sources: Sequence[LlmSource], attachments: Sequence[LlmAttachment] = ()) -> str:
+        """Cited answer over numbered sources [1..n] and any attached files. Empty when there is neither."""
+        if not sources and not attachments:
             return ""
+        if attachments:
+            return self._answerWithAttachments(question, sources, attachments)
         blocks = [
             f"[{number}] From: {source.sender or 'unknown'} | "
             f"Subject: {source.subject or '(no subject)'} | "
@@ -110,11 +141,53 @@ class LlmService:
         )
         return self._generate(prompt, ANSWER_TEMPERATURE)
 
+    def _answerWithAttachments(
+        self, question: str, sources: Sequence[LlmSource], attachments: Sequence[LlmAttachment]
+    ) -> str:
+        media: list[_Media] = []
+        fileBlocks: list[str] = []
+        for attachment in attachments:
+            if attachment.data is not None:
+                media.append(_Media(attachment.data, attachment.mimeType))
+                fileBlocks.append(f"- {attachment.filename} (included below)")
+            else:
+                body = (attachment.text or "(no readable text)")[:ATTACHMENT_TEXT_CHARS]
+                fileBlocks.append(f"- {attachment.filename}:\n\"\"\"\n{body}\n\"\"\"")
+        sourceBlocks = [
+            f"[{number}] From: {source.sender or 'unknown'} | "
+            f"Subject: {source.subject or '(no subject)'} | "
+            f"Date: {source.sentAt or 'n/a'}\n"
+            f"    {source.snippet}"
+            for number, source in enumerate(sources, start=1)
+        ]
+        prompt = (
+            "You are Recall, an assistant over the user's own emails. The user attached "
+            "files to their question.\n"
+            "Rules:\n"
+            "- Use the attached files to answer: read, describe or summarise them as asked.\n"
+            "- When email sources are given and relevant, connect the files to them and cite "
+            "each email fact with its [n] marker. Never invent email details.\n"
+            "- Never introduce yourself. Answer in a few short paragraphs.\n\n"
+            f"Attached files:\n{chr(10).join(fileBlocks)}\n\n"
+            f"Email sources:\n{chr(10).join(sourceBlocks) if sourceBlocks else '(none matched)'}\n\n"
+            f"Question: {question}\n\n"
+            "Answer:"
+        )
+        return self._generate(_Prompt(prompt, media), ANSWER_TEMPERATURE)
+
+    def transcribe(self, audio: bytes, mimeType: str) -> str:
+        """Speech to text for voice input (Gemini only: it accepts audio)."""
+        return self._geminiGenerate(_Prompt(TRANSCRIBE_PROMPT, [_Media(audio, mimeType)]), REWRITE_TEMPERATURE).strip()
+
     # ---- provider chain ----
 
-    def _generate(self, prompt: str, temperature: float) -> str:
+    def _generate(self, prompt: "str | _Prompt", temperature: float) -> str:
         lastError: Exception | None = None
-        for generator in self._generationChain():
+        if isinstance(prompt, str):
+            prompt = _Prompt(prompt)
+        # Only Gemini is given images and documents.
+        chain = [self._geminiGenerate] if prompt.media else self._generationChain()
+        for generator in chain:
             try:
                 return generator(prompt, temperature)
             except Exception as exc:
@@ -122,8 +195,8 @@ class LlmService:
                 logger.warning("%s failed (%s); trying next provider", generator.__name__, exc)
         raise lastError or LlmGenerationFailedError("No LLM provider configured")
 
-    def _generationChain(self) -> list[Callable[[str, float], str]]:
-        chain: list[Callable[[str, float], str]] = []
+    def _generationChain(self) -> list[Callable[["_Prompt", float], str]]:
+        chain: list[Callable[[_Prompt, float], str]] = []
         if self._preferOpenRouter():
             chain.append(self._openRouterChat)
         chain.append(self._geminiGenerate)
@@ -138,7 +211,7 @@ class LlmService:
             return True
         return bool(settings.openrouter_api_key)
 
-    def _openRouterChat(self, prompt: str, temperature: float) -> str:
+    def _openRouterChat(self, prompt: _Prompt, temperature: float) -> str:
         if not settings.openrouter_api_key:
             raise LlmGenerationFailedError("OpenRouter is not configured (set OPENROUTER_API_KEY)")
         response = httpx.post(
@@ -148,7 +221,7 @@ class LlmService:
                 "model": settings.openrouter_model,
                 "messages": [
                     {"role": "system", "content": OPENROUTER_SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
+                    {"role": "user", "content": prompt.text},
                 ],
                 "temperature": temperature,
                 "stream": False,
@@ -165,13 +238,14 @@ class LlmService:
         except (KeyError, IndexError, TypeError):
             return ""
 
-    def _geminiGenerate(self, prompt: str, temperature: float) -> str:
+    def _geminiGenerate(self, prompt: _Prompt, temperature: float) -> str:
         """Try each Gemini model in turn; a quota error moves to the next one."""
         lastError: Exception | None = None
+        contents = self._geminiContents(prompt)
         for model in self._modelsToTry():
             try:
                 response = GeminiClient.get().models.generate_content(
-                    model=model, contents=prompt, config={"temperature": temperature}
+                    model=model, contents=contents, config={"temperature": temperature}
                 )
                 return getattr(response, "text", "") or ""
             except Exception as exc:
@@ -182,6 +256,14 @@ class LlmService:
         if lastError is not None and self._isQuotaError(lastError):
             raise LlmQuotaLimitedError(f"AI quota exhausted: {lastError}") from lastError
         raise LlmGenerationFailedError(f"Gemini generation failed: {lastError}") from lastError
+
+    @staticmethod
+    def _geminiContents(prompt: _Prompt):
+        if not prompt.media:
+            return prompt.text
+        from google.genai import types
+
+        return [prompt.text, *(types.Part.from_bytes(data=item.data, mime_type=item.mimeType) for item in prompt.media)]
 
     @classmethod
     def _modelsToTry(cls) -> list[str]:

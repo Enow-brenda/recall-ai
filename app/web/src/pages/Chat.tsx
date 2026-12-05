@@ -30,14 +30,16 @@ export function Chat() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 md:px-7">
-        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-[22px]">
+        <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
           {chat.indexing ? (
             <IndexingState />
           ) : isEmpty ? (
             <EmptyState onSuggestion={(s) => void chat.sendMessage(s)} />
           ) : (
             <>
-              {activeMessages?.map((m) => <ChatMessage key={m.id} message={m} />)}
+              {activeMessages?.map((m, i) => (
+                <ChatMessage key={m.id} message={m} isLast={!chat.streaming && i === activeMessages.length - 1} />
+              ))}
               {chat.streaming && <Thinking />}
             </>
           )}
@@ -46,7 +48,7 @@ export function Chat() {
 
       <div className="bg-page pt-2">
         <ConversationInput
-          onSend={(s) => void chat.sendMessage(s)}
+          onSend={(text, attachments) => void chat.sendMessage(text, attachments)}
           disabled={chat.streaming || chat.indexing}
           placeholder={isEmpty ? t.chat.ask : t.chat.askFollowUp}
           footnote={t.chat.disclaimer}
@@ -103,7 +105,7 @@ function Thinking() {
   const { t } = usePreferences()
   return (
     <div className="flex items-center gap-3.5">
-      <BotAvatar />
+      <BotAvatar size={30} />
       <span className="flex items-center gap-1.5 text-[14px] text-muted" role="status">
         {t.chat.thinking}
         {[0, 1, 2].map((i) => (

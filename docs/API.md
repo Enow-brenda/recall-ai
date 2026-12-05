@@ -123,9 +123,24 @@ Full message history, oldest first. Each message:
 {
   "id": "uuid", "conversation_id": "uuid",
   "direction": "user", "content": "…", "status": "sent",
-  "sources": null, "created_at": "…"
+  "sources": null, "attachments": [], "created_at": "…", "edited_at": null
 }
 ```
+
+`attachments` lists the images/files sent with a question:
+`{ "id", "filename", "mime_type", "size_bytes", "is_image", "url" }`, where
+`url` is `/api/chat/uploads/{id}`.
+
+### `PATCH /conversations/{id}/messages/{messageId}`
+
+Quota gated. Edits one of your questions: `{ "content": "new text" }`. Every
+message after it is deleted and Recall answers it again. Returns the same
+`data` as `POST /chat` (`edited_at` is set on the question).
+
+### `DELETE /conversations/{id}/messages/{messageId}`
+
+Deletes a message. Deleting a question also deletes the answer right after it.
+`data`: `{ "deleted_ids": ["uuid", …] }`.
 
 ### `DELETE /conversations/{id}`
 
@@ -143,16 +158,19 @@ Request:
 
 ```json
 { "conversation_id": "uuid | null", "message": "find the signed contract",
-  "account_ids": ["uuid", "…"] }
+  "account_ids": ["uuid", "…"], "attachment_ids": ["uuid", "…"] }
 ```
 
 `account_ids` (optional) scopes the search to specific connected accounts.
+`attachment_ids` (optional, up to 5) are files uploaded first with
+`POST /chat/uploads`; `message` may be empty when files are attached.
 
 Response `data`:
 
 ```json
 {
   "conversation": { "id": "uuid", "title": "…", "started_at": "…", "last_modified_at": "…" },
+  "question": { "…": "the stored question, same shape as message" },
   "message": {
     "id": "uuid", "conversation_id": "uuid", "direction": "assistant",
     "content": "…grounded answer…", "status": "sent",
@@ -175,6 +193,25 @@ Behavior details:
 - **All models quota-limited:** "I've reached my daily AI limit — please try
   again tomorrow."
 - Quota is incremented only when a real, sourced answer is produced and stored.
+- **Attachments:** images and PDFs go to Gemini as files; Word/text files as
+  their text. Recall answers from the files even when no email matches.
+
+### `POST /chat/uploads`
+
+Multipart field `file`. Images (png, jpg, webp, gif, heic), PDF, .docx, .txt,
+.md, .csv, .json; up to 10 MB. Returns an attachment (see above). Send its id
+in `attachment_ids`.
+
+### `GET /chat/uploads/{id}`
+
+The file's bytes, for its owner only. Images and PDFs are served inline,
+anything else as a download.
+
+### `POST /chat/transcribe`
+
+Voice input. Multipart field `audio` (webm, ogg, mp4, mpeg, wav), up to 10 MB.
+Returns `{ "text": "…" }`; the web app puts it in the message box, nothing is
+sent. Uses Gemini; limited to 60 recordings per user per hour.
 
 ---
 

@@ -12,7 +12,8 @@ def fakeLlm(monkeypatch):
     """The model's answer; set `reply["text"]` or `reply["error"]` per test."""
     reply = {"text": "Studio sent it [2]. Link in [1].", "error": None}
 
-    def answer(self, question, sources):
+    def answer(self, question, sources, attachments=()):
+        reply["attachments"] = list(attachments)
         if reply["error"]:
             raise reply["error"]
         return reply["text"]

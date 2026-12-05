@@ -101,6 +101,15 @@ export interface Source {
   url?: string
 }
 
+export interface Attachment {
+  id: UUID
+  filename: string
+  mime_type: string
+  size_bytes: number
+  is_image: boolean
+  url: string
+}
+
 export interface ChatMessage {
   id: UUID
   conversation_id: UUID
@@ -108,16 +117,20 @@ export interface ChatMessage {
   content: string
   status: MessageStatus
   sources: Source[] | null
+  attachments?: Attachment[]
   created_at: ISOString
+  edited_at?: ISOString | null
 }
 
 export interface ChatRequest {
   conversation_id?: UUID
   message: string
   account_ids?: UUID[]
+  attachment_ids?: UUID[]
 }
 
 export interface ChatResponse {
   conversation: Conversation
+  question: ChatMessage
   message: ChatMessage
 }
