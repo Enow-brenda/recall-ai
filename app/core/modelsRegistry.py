@@ -3,6 +3,7 @@
 from app.core.database import ModelBase
 from app.modules.accounts.models.connectedAccount import ConnectedAccount
 from app.modules.accounts.models.provider import Provider
+from app.modules.chat.models.chatUpload import ChatUpload
 from app.modules.chat.models.conversation import Conversation
 from app.modules.chat.models.message import Message
 from app.modules.jobs.models.job import Job
@@ -12,6 +13,6 @@ from app.modules.mail.models.link import Link
 from app.modules.users.models.plan import Plan
 from app.modules.users.models.user import User
 
-ALL_MODELS = [Plan, User, Provider, ConnectedAccount, Email, Attachment, Link, Conversation, Message, Job]
+ALL_MODELS = [Plan, User, Provider, ConnectedAccount, Email, Attachment, Link, Conversation, Message, ChatUpload, Job]
 
 metadata = ModelBase.metadata

@@ -3,7 +3,14 @@ import { API_BASE } from './config'
 import { ApiContractError, readList } from './json'
 import { ApiResponseDto, parseNothing } from './dto/apiResponseDto'
 import { AccountSummaryDto, ConnectProviderDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
-import { ChatMessageDto, ChatResponseDto, ConversationDto } from './dto/chatDto'
+import {
+  AttachmentDto,
+  ChatMessageDto,
+  ChatResponseDto,
+  ConversationDto,
+  DeletedMessagesDto,
+  TranscriptionDto,
+} from './dto/chatDto'
 import { UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 const NETWORK_ERROR_STATUS = 0
@@ -20,6 +27,7 @@ export class ApiError extends Error {
 
 type Parser<T> = (json: unknown, path: string) => T
 type JsonBody = { toJson: () => Record<string, unknown> }
+type Body = JsonBody | FormData
 
 const listOf =
   <T>(parse: Parser<T>): Parser<T[]> =>
@@ -27,14 +35,16 @@ const listOf =
     readList(json, parse, path)
 
 /** Sends a request and turns the response into DTO objects, or throws ApiError. */
-async function request<T>(method: string, path: string, parse: Parser<T>, body?: JsonBody): Promise<T> {
+async function request<T>(method: string, path: string, parse: Parser<T>, body?: Body): Promise<T> {
+  const isForm = body instanceof FormData
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body.toJson()) : undefined,
+      // The browser sets the multipart boundary itself for FormData.
+      headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body.toJson())) : undefined,
     })
   } catch {
     throw new ApiError(NETWORK_ERROR_STATUS, 'Network error — check your connection.')
@@ -56,6 +66,22 @@ async function request<T>(method: string, path: string, parse: Parser<T>, body?:
 
 async function requestNothing(method: string, path: string, body?: JsonBody): Promise<void> {
   await request(method, path, parseNothing, body)
+}
+
+function messagePath(conversationId: string, messageId: string): string {
+  return `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`
+}
+
+function formWith(field: string, blob: Blob, filename: string): FormData {
+  const form = new FormData()
+  form.append(field, blob, filename)
+  return form
+}
+
+function audioExtension(mimeType: string): string {
+  if (mimeType.includes('ogg')) return 'ogg'
+  if (mimeType.includes('mp4') || mimeType.includes('aac')) return 'm4a'
+  return 'webm'
 }
 
 export const realApi: Api = {
@@ -80,9 +106,16 @@ export const realApi: Api = {
     messages: (conversationId) =>
       request('GET', `/conversations/${encodeURIComponent(conversationId)}`, listOf(ChatMessageDto.fromJson)),
     delete: (conversationId) => requestNothing('DELETE', `/conversations/${encodeURIComponent(conversationId)}`),
+    editMessage: (conversationId, messageId, editRequest) =>
+      request('PATCH', messagePath(conversationId, messageId), ChatResponseDto.fromJson, editRequest),
+    deleteMessage: (conversationId, messageId) =>
+      request('DELETE', messagePath(conversationId, messageId), DeletedMessagesDto.fromJson),
   },
   chat: {
     send: (chatRequest) => request('POST', '/chat', ChatResponseDto.fromJson, chatRequest),
+    upload: (file) => request('POST', '/chat/uploads', AttachmentDto.fromJson, formWith('file', file, file.name)),
+    transcribe: (audio) =>
+      request('POST', '/chat/transcribe', TranscriptionDto.fromJson, formWith('audio', audio, `voice.${audioExtension(audio.type)}`)),
   },
   support: {
     send: (supportRequest) => requestNothing('POST', '/support', supportRequest),

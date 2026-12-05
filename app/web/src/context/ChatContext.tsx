@@ -10,7 +10,14 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import type { AccountSummaryDto } from '../api/dto/accountDto'
-import { ChatMessageDto, ChatRequestDto, ConversationDto, CreateConversationDto } from '../api/dto/chatDto'
+import {
+  ChatMessageDto,
+  ChatRequestDto,
+  ConversationDto,
+  CreateConversationDto,
+  EditMessageDto,
+} from '../api/dto/chatDto'
+import type { AttachmentDto } from '../api/dto/chatDto'
 import { api } from '../api/client'
 
 interface ChatState {
@@ -30,7 +37,9 @@ type ChatAction =
   | { type: 'conversation/new'; conversation: ConversationDto }
   | { type: 'conversation/delete'; id: string }
   | { type: 'message/user'; conversationId: string; message: ChatMessageDto }
-  | { type: 'message/assistant'; conversation: ConversationDto; message: ChatMessageDto }
+  | { type: 'message/answered'; conversation: ConversationDto; replaceId: string; question: ChatMessageDto; message: ChatMessageDto }
+  | { type: 'messages/set'; conversationId: string; messages: ChatMessageDto[] }
+  | { type: 'messages/remove'; conversationId: string; ids: string[] }
   | { type: 'message/error'; conversationId: string; messageId: string }
   | { type: 'stream/start' }
   | { type: 'stream/stop' }
@@ -111,14 +120,34 @@ function reducer(state: ChatState, action: ChatAction): ChatState {
         },
       }
     }
-    case 'message/assistant': {
-      const list = state.messagesByConversation[action.message.conversationId] ?? []
+    case 'message/answered': {
+      // The question (local or edited) is swapped for the stored one; anything
+      // after it is dropped (an edit re-answers from that point) and the reply follows.
+      const conversationId = action.message.conversationId
+      const list = state.messagesByConversation[conversationId] ?? []
+      const index = list.findIndex((m) => m.id === action.replaceId)
+      const before = index >= 0 ? list.slice(0, index) : list
       return {
         ...state,
         conversations: upsertConversation(state.conversations, action.conversation),
         messagesByConversation: {
           ...state.messagesByConversation,
-          [action.message.conversationId]: [...list, action.message],
+          [conversationId]: [...before, action.question, action.message],
+        },
+      }
+    }
+    case 'messages/set':
+      return {
+        ...state,
+        messagesByConversation: { ...state.messagesByConversation, [action.conversationId]: action.messages },
+      }
+    case 'messages/remove': {
+      const list = state.messagesByConversation[action.conversationId] ?? []
+      return {
+        ...state,
+        messagesByConversation: {
+          ...state.messagesByConversation,
+          [action.conversationId]: list.filter((m) => !action.ids.includes(m.id)),
         },
       }
     }
@@ -158,7 +187,15 @@ interface ChatContextValue extends ChatState {
   newChat: () => Promise<void>
   deleteConversation: (id: string) => Promise<void>
   toggleAccount: (id: string, checked: boolean) => Promise<void>
-  sendMessage: (content: string) => Promise<void>
+  sendMessage: (content: string, attachments?: AttachmentDto[]) => Promise<void>
+  /** New text for a question; Recall answers again. Throws (and restores the chat) on failure. */
+  editMessage: (messageId: string, content: string) => Promise<void>
+  /** Asks the question before this answer again. */
+  retryAnswer: (answerId: string) => Promise<void>
+  /** Sends a question that failed again. */
+  resendMessage: (messageId: string) => Promise<void>
+  /** Deletes a message; a question takes its answer with it. */
+  deleteMessage: (messageId: string) => Promise<void>
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null)
@@ -216,7 +253,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, attachments: AttachmentDto[] = []) => {
     const current = stateRef.current
     let conversationId = current.activeConversationId
 
@@ -226,18 +263,82 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       conversationId = conversation.id
     }
 
-    const question = ChatMessageDto.pendingQuestion(conversationId, content)
+    const question = ChatMessageDto.pendingQuestion(conversationId, content, attachments)
     const messageId = question.id
     dispatch({ type: 'message/user', conversationId, message: question })
     dispatch({ type: 'stream/start' })
     try {
-      const res = await api.chat.send(new ChatRequestDto(content, conversationId))
-      dispatch({ type: 'message/assistant', conversation: res.conversation, message: res.message })
+      const res = await api.chat.send(
+        new ChatRequestDto(content, conversationId, null, attachments.map((a) => a.id)),
+      )
+      dispatch({ type: 'message/answered', conversation: res.conversation, replaceId: messageId, question: res.question, message: res.message })
     } catch {
       dispatch({ type: 'message/error', conversationId, messageId })
     } finally {
       dispatch({ type: 'stream/stop' })
     }
+  }, [])
+
+  const editMessage = useCallback(async (messageId: string, content: string) => {
+    const conversationId = stateRef.current.activeConversationId
+    if (!conversationId) return
+    const before = stateRef.current.messagesByConversation[conversationId] ?? []
+    const index = before.findIndex((m) => m.id === messageId)
+    if (index < 0) return
+
+    // Show the edited question at once, without the turns it replaces.
+    dispatch({ type: 'messages/set', conversationId, messages: [...before.slice(0, index), before[index].withEdit(content)] })
+    dispatch({ type: 'stream/start' })
+    try {
+      const res = await api.conversations.editMessage(conversationId, messageId, new EditMessageDto(content))
+      dispatch({ type: 'message/answered', conversation: res.conversation, replaceId: messageId, question: res.question, message: res.message })
+    } catch (error) {
+      dispatch({ type: 'messages/set', conversationId, messages: before })
+      throw error
+    } finally {
+      dispatch({ type: 'stream/stop' })
+    }
+  }, [])
+
+  const retryAnswer = useCallback(
+    async (answerId: string) => {
+      const conversationId = stateRef.current.activeConversationId
+      if (!conversationId) return
+      const list = stateRef.current.messagesByConversation[conversationId] ?? []
+      const index = list.findIndex((m) => m.id === answerId)
+      const question = list
+        .slice(0, Math.max(index, 0))
+        .reverse()
+        .find((m) => m.isFromUser())
+      if (question) await editMessage(question.id, question.content)
+    },
+    [editMessage],
+  )
+
+  const resendMessage = useCallback(
+    async (messageId: string) => {
+      const conversationId = stateRef.current.activeConversationId
+      if (!conversationId) return
+      const message = (stateRef.current.messagesByConversation[conversationId] ?? []).find((m) => m.id === messageId)
+      if (!message) return
+      dispatch({ type: 'messages/remove', conversationId, ids: [messageId] })
+      await sendMessage(message.content, message.attachments)
+    },
+    [sendMessage],
+  )
+
+  const deleteMessage = useCallback(async (messageId: string) => {
+    const conversationId = stateRef.current.activeConversationId
+    if (!conversationId) return
+    const message = (stateRef.current.messagesByConversation[conversationId] ?? []).find((m) => m.id === messageId)
+    if (!message) return
+    if (message.isLocal()) {
+      // Never reached the server.
+      dispatch({ type: 'messages/remove', conversationId, ids: [messageId] })
+      return
+    }
+    const res = await api.conversations.deleteMessage(conversationId, messageId)
+    dispatch({ type: 'messages/remove', conversationId, ids: res.deletedIds })
   }, [])
 
   // First-run bootstrap
@@ -278,6 +379,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       deleteConversation,
       toggleAccount,
       sendMessage,
+      editMessage,
+      retryAnswer,
+      resendMessage,
+      deleteMessage,
     }),
     [
       state,
@@ -292,6 +397,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       deleteConversation,
       toggleAccount,
       sendMessage,
+      editMessage,
+      retryAnswer,
+      resendMessage,
+      deleteMessage,
     ],
   )
 

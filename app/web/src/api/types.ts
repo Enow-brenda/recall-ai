@@ -1,5 +1,15 @@
 import type { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
-import type { ChatMessageDto, ChatRequestDto, ChatResponseDto, ConversationDto, CreateConversationDto } from './dto/chatDto'
+import type {
+  AttachmentDto,
+  ChatMessageDto,
+  ChatRequestDto,
+  ChatResponseDto,
+  ConversationDto,
+  CreateConversationDto,
+  DeletedMessagesDto,
+  EditMessageDto,
+  TranscriptionDto,
+} from './dto/chatDto'
 import type { SupportRequestDto } from './dto/supportDto'
 import type { DeleteAccountDto, UsageStatsDto, UserProfileDto } from './dto/userDto'
 
@@ -29,9 +39,13 @@ export interface Api {
     create: (request: CreateConversationDto) => Promise<ConversationDto>
     messages: (conversationId: string) => Promise<ChatMessageDto[]>
     delete: (conversationId: string) => Promise<void>
+    editMessage: (conversationId: string, messageId: string, request: EditMessageDto) => Promise<ChatResponseDto>
+    deleteMessage: (conversationId: string, messageId: string) => Promise<DeletedMessagesDto>
   }
   chat: {
     send: (request: ChatRequestDto) => Promise<ChatResponseDto>
+    upload: (file: File) => Promise<AttachmentDto>
+    transcribe: (audio: Blob) => Promise<TranscriptionDto>
   }
   support: {
     send: (request: SupportRequestDto) => Promise<void>

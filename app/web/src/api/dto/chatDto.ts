@@ -42,6 +42,37 @@ export class SourceDto {
   }
 }
 
+/** An image or file attached to a question. `url` is relative to the app (cookie auth). */
+export class AttachmentDto {
+  readonly id: string
+  readonly filename: string
+  readonly mimeType: string
+  readonly sizeBytes: number
+  readonly isImage: boolean
+  readonly url: string
+
+  constructor(id: string, filename: string, mimeType: string, sizeBytes: number, isImage: boolean, url: string) {
+    this.id = id
+    this.filename = filename
+    this.mimeType = mimeType
+    this.sizeBytes = sizeBytes
+    this.isImage = isImage
+    this.url = url
+  }
+
+  static fromJson(json: unknown, path = '$'): AttachmentDto {
+    const r = new JsonReader(json, path)
+    return new AttachmentDto(
+      r.id('id'),
+      r.string('filename'),
+      r.string('mime_type'),
+      r.number('size_bytes'),
+      r.boolean('is_image'),
+      r.localPath('url'),
+    )
+  }
+}
+
 export class ConversationDto {
   readonly id: string
   readonly title: string
@@ -69,8 +100,20 @@ export class ChatMessageDto {
   readonly status: MessageStatus
   readonly sources: SourceDto[]
   readonly createdAt: Date
+  readonly attachments: AttachmentDto[]
+  readonly editedAt: Date | null
 
-  constructor(id: string, conversationId: string, direction: MessageDirection, content: string, status: MessageStatus, sources: SourceDto[], createdAt: Date) {
+  constructor(
+    id: string,
+    conversationId: string,
+    direction: MessageDirection,
+    content: string,
+    status: MessageStatus,
+    sources: SourceDto[],
+    createdAt: Date,
+    attachments: AttachmentDto[] = [],
+    editedAt: Date | null = null,
+  ) {
     this.id = id
     this.conversationId = conversationId
     this.direction = direction
@@ -78,6 +121,8 @@ export class ChatMessageDto {
     this.status = status
     this.sources = sources
     this.createdAt = createdAt
+    this.attachments = attachments
+    this.editedAt = editedAt
   }
 
   static fromJson(json: unknown, path = '$'): ChatMessageDto {
@@ -90,16 +135,27 @@ export class ChatMessageDto {
       r.oneOf('status', MESSAGE_STATUSES),
       r.optionalList('sources', SourceDto.fromJson),
       r.date('created_at'),
+      r.optionalList('attachments', AttachmentDto.fromJson),
+      r.optionalDate('edited_at'),
     )
   }
 
   /** A question typed in this browser, shown before the server confirms it. */
-  static pendingQuestion(conversationId: string, content: string): ChatMessageDto {
-    return new ChatMessageDto(`local_${Date.now()}`, conversationId, 'user', content, 'pending', [], new Date())
+  static pendingQuestion(conversationId: string, content: string, attachments: AttachmentDto[] = []): ChatMessageDto {
+    return new ChatMessageDto(`local_${Date.now()}`, conversationId, 'user', content, 'pending', [], new Date(), attachments)
+  }
+
+  isLocal(): boolean {
+    return this.id.startsWith('local_')
   }
 
   withStatus(status: MessageStatus): ChatMessageDto {
-    return new ChatMessageDto(this.id, this.conversationId, this.direction, this.content, status, this.sources, this.createdAt)
+    return new ChatMessageDto(this.id, this.conversationId, this.direction, this.content, status, this.sources, this.createdAt, this.attachments, this.editedAt)
+  }
+
+  /** The same question with new text, shown while the server answers it again. */
+  withEdit(content: string): ChatMessageDto {
+    return new ChatMessageDto(this.id, this.conversationId, this.direction, content, 'pending', this.sources, this.createdAt, this.attachments, new Date())
   }
 
   isFromUser(): boolean {
@@ -109,16 +165,60 @@ export class ChatMessageDto {
 
 export class ChatResponseDto {
   readonly conversation: ConversationDto
+  /** The question as the server stored it (real id, time, attachments). */
+  readonly question: ChatMessageDto
   readonly message: ChatMessageDto
 
-  constructor(conversation: ConversationDto, message: ChatMessageDto) {
+  constructor(conversation: ConversationDto, question: ChatMessageDto, message: ChatMessageDto) {
     this.conversation = conversation
+    this.question = question
     this.message = message
   }
 
   static fromJson(json: unknown, path = '$'): ChatResponseDto {
     const r = new JsonReader(json, path)
-    return new ChatResponseDto(r.object('conversation', ConversationDto.fromJson), r.object('message', ChatMessageDto.fromJson))
+    return new ChatResponseDto(
+      r.object('conversation', ConversationDto.fromJson),
+      r.object('question', ChatMessageDto.fromJson),
+      r.object('message', ChatMessageDto.fromJson),
+    )
+  }
+}
+
+export class DeletedMessagesDto {
+  readonly deletedIds: string[]
+
+  constructor(deletedIds: string[]) {
+    this.deletedIds = deletedIds
+  }
+
+  static fromJson(json: unknown, path = '$'): DeletedMessagesDto {
+    const r = new JsonReader(json, path)
+    return new DeletedMessagesDto(r.list('deleted_ids', (item, itemPath) => new JsonReader({ id: item }, itemPath).id('id')))
+  }
+}
+
+export class TranscriptionDto {
+  readonly text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+
+  static fromJson(json: unknown, path = '$'): TranscriptionDto {
+    return new TranscriptionDto(new JsonReader(json, path).string('text'))
+  }
+}
+
+export class EditMessageDto {
+  readonly content: string
+
+  constructor(content: string) {
+    this.content = content
+  }
+
+  toJson(): Record<string, unknown> {
+    return { content: this.content }
   }
 }
 
@@ -126,15 +226,22 @@ export class ChatRequestDto {
   readonly message: string
   readonly conversationId: string | null
   readonly accountIds: string[] | null
+  readonly attachmentIds: string[]
 
-  constructor(message: string, conversationId: string | null = null, accountIds: string[] | null = null) {
+  constructor(message: string, conversationId: string | null = null, accountIds: string[] | null = null, attachmentIds: string[] = []) {
     this.message = message
     this.conversationId = conversationId
     this.accountIds = accountIds
+    this.attachmentIds = attachmentIds
   }
 
   toJson(): Record<string, unknown> {
-    return { message: this.message, conversation_id: this.conversationId, account_ids: this.accountIds }
+    return {
+      message: this.message,
+      conversation_id: this.conversationId,
+      account_ids: this.accountIds,
+      attachment_ids: this.attachmentIds.length ? this.attachmentIds : null,
+    }
   }
 }
 

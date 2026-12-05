@@ -70,6 +70,19 @@ export class JsonReader {
     return value
   }
 
+  optionalDate(key: string): Date | null {
+    const value = this.data[key]
+    return value === undefined || value === null ? null : this.date(key)
+  }
+
+  /** A same-site path such as /api/chat/uploads/<id> (or a blob: URL in sample-data mode); anything else is refused. */
+  localPath(key: string): string {
+    const value = this.string(key)
+    const isPath = value.startsWith('/') && !value.startsWith('//')
+    if (!isPath && !value.startsWith('blob:')) throw new ApiContractError(this.at(key), 'a local path')
+    return value
+  }
+
   oneOf<T extends string>(key: string, allowed: readonly T[]): T {
     const value = this.string(key)
     if (!(allowed as readonly string[]).includes(value)) {

@@ -4,15 +4,18 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.exceptions import QuotaExceededError
+from app.core.exceptions import InvalidRequestError, QuotaExceededError
 from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
 from app.modules.accounts.models.provider import ProviderKey
-from app.modules.chat.dto.chatMessageDto import ChatMessageDto, ChatRequestDto, ChatResponseDto
+from app.modules.chat.dto.chatMessageDto import ChatMessageDto, ChatRequestDto, ChatResponseDto, EditMessageDto
 from app.modules.chat.dto.conversationDto import ConversationDto
 from app.modules.chat.dto.sourceDto import SourceDto, SourceType
+from app.modules.chat.models.chatUpload import ChatUpload
+from app.modules.chat.models.conversation import Conversation
 from app.modules.chat.models.message import Message
+from app.modules.chat.services.chatUploadService import ChatUploadService
 from app.modules.chat.services.conversationService import ConversationService
-from app.modules.chat.services.llmService import LlmQuotaLimitedError, LlmService, LlmSource
+from app.modules.chat.services.llmService import LlmAttachment, LlmQuotaLimitedError, LlmService, LlmSource
 from app.modules.chat.services.searchService import SearchHit, SearchService
 from app.modules.mail.models.email import Email
 from app.modules.users.models.user import User
@@ -29,6 +32,7 @@ SMALL_TALK_REPLY = "Hi! I can search your connected inbox — try a sender, topi
 NOT_FOUND_REPLY = "I couldn't find anything about that in your connected accounts."
 QUOTA_REPLY = "I've reached my daily AI limit — please try again tomorrow."
 FAILURE_REPLY = "I couldn't generate an answer just now — please try again in a moment."
+ATTACHMENT_ONLY_QUESTION = "What is in the attached file(s)?"
 
 PUNCTUATION_PATTERN = re.compile(r"[^a-z0-9\s]")
 MAX_GREETING_WORDS = 2
@@ -54,16 +58,33 @@ class ChatService:
         self.llm = LlmService()
         self.usage = UsageService(session)
         self.accounts = ConnectedAccountRepository(session)
+        self.uploads = ChatUploadService(session)
 
     def handleQuestion(self, user: User, request: ChatRequestDto) -> ChatResponseDto:
         conversation = self.conversations.getOrCreate(user.id, request.conversation_id)
+        uploads = self.uploads.claim(user.id, request.attachment_ids)
+        if not request.message.strip() and not uploads:
+            raise InvalidRequestError("The message is empty")
         try:
-            self.conversations.addUserMessage(conversation, request.message)
+            question = self.conversations.addUserMessage(conversation, request.message, uploads)
         except Exception:
             self.session.rollback()
             raise QuotaExceededError("Failed to record your message. Please try again.") from None
+        return self._reply(user, conversation, question, request.account_ids)
 
-        answerText, sources, answered = self._buildAnswer(user, conversation, request)
+    def editQuestion(
+        self, user: User, conversationId: uuid.UUID, messageId: uuid.UUID, request: EditMessageDto
+    ) -> ChatResponseDto:
+        """Saves the new text of a question and answers it again (later turns are dropped)."""
+        conversation = self.conversations.requireOwned(conversationId, user.id)
+        message = self.conversations.requireMessage(conversation, messageId)
+        question = self.conversations.editUserMessage(conversation, message, request.content)
+        return self._reply(user, conversation, question, request.account_ids)
+
+    def _reply(
+        self, user: User, conversation: Conversation, question: Message, accountIds: list[uuid.UUID] | None
+    ) -> ChatResponseDto:
+        answerText, sources, answered = self._buildAnswer(user, conversation, question, accountIds)
 
         try:
             reply = self.conversations.addAssistantMessage(conversation, answerText, sources)
@@ -75,26 +96,41 @@ class ChatService:
         if answered:
             self.usage.recordQuestion(user)
 
-        return ChatResponseDto(conversation=ConversationDto.fromModel(conversation), message=ChatMessageDto.fromModel(reply))
+        return ChatResponseDto(
+            conversation=ConversationDto.fromModel(conversation),
+            question=ChatMessageDto.fromModel(question),
+            message=ChatMessageDto.fromModel(reply),
+        )
 
-    def _buildAnswer(self, user: User, conversation, request: ChatRequestDto) -> tuple[str, list[SourceDto], bool]:
-        if self.isSmallTalk(request.message):
+    def _buildAnswer(
+        self, user: User, conversation: Conversation, question: Message, accountIds: list[uuid.UUID] | None
+    ) -> tuple[str, list[SourceDto], bool]:
+        text = question.content or ""
+        attachments = [self._toLlmAttachment(upload) for upload in self.uploads.withData(question.id)]
+        if not attachments and self.isSmallTalk(text):
             return SMALL_TALK_REPLY, [], False
 
-        history: list[Message] = self.conversations.recentMessages(conversation, HISTORY_TURNS)[:-1]  # without this question
-        query = self.llm.rewriteQuery(history, request.message)
-        hits = self.search.search(
-            user.id,
-            query,
-            accountIds=request.account_ids,
-            limit=SOURCES_FOR_PROMPT,
-            minSimilarity=settings.search_min_similarity,
-        )
-        if not hits:
+        hits: list[SearchHit] = []
+        if text.strip():
+            history: list[Message] = self.conversations.recentMessages(conversation, HISTORY_TURNS)[:-1]  # without this question
+            query = self.llm.rewriteQuery(history, text)
+            hits = self.search.search(
+                user.id,
+                query,
+                accountIds=accountIds,
+                limit=SOURCES_FOR_PROMPT,
+                minSimilarity=settings.search_min_similarity,
+            )
+        if not hits and not attachments:
             return NOT_FOUND_REPLY, [], False
 
+        prompt = text.strip() or ATTACHMENT_ONLY_QUESTION
+        llmSources = [self._toLlmSource(hit) for hit in hits]
         try:
-            answerText = self.llm.answer(request.message, [self._toLlmSource(hit) for hit in hits])
+            if attachments:
+                answerText = self.llm.answer(prompt, llmSources, attachments)
+            else:
+                answerText = self.llm.answer(prompt, llmSources)
         except LlmQuotaLimitedError:
             return QUOTA_REPLY, [], False
         except Exception:
@@ -102,7 +138,13 @@ class ChatService:
 
         if not answerText or not answerText.strip():
             return FAILURE_REPLY, [], False
-        return answerText, self._citedSources(user.id, answerText, hits), True
+        return answerText, self._citedSources(user.id, answerText, hits) if hits else [], True
+
+    @staticmethod
+    def _toLlmAttachment(upload: ChatUpload) -> LlmAttachment:
+        if ChatUploadService.isInline(upload):
+            return LlmAttachment(upload.filename, upload.mime_type, data=upload.data)
+        return LlmAttachment(upload.filename, upload.mime_type, text=upload.extracted_text)
 
     @staticmethod
     def isSmallTalk(message: str) -> bool:

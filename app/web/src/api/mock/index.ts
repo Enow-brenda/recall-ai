@@ -1,9 +1,9 @@
 import type { Api } from '../types'
 import { readList } from '../json'
 import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
-import { ChatMessageDto, ChatResponseDto, ConversationDto } from '../dto/chatDto'
+import { AttachmentDto, ChatMessageDto, ChatResponseDto, ConversationDto, DeletedMessagesDto, TranscriptionDto } from '../dto/chatDto'
 import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
-import type { ChatMessage, Conversation } from './wireTypes'
+import type { Attachment, ChatMessage, Conversation } from './wireTypes'
 import {
   MOCK_ACCOUNTS,
   MOCK_ASSISTANT_REPLIES,
@@ -29,6 +29,27 @@ const nowIso = () => new Date().toISOString()
 let replyCursor = 0
 const conversations: Conversation[] = [...MOCK_CONVERSATIONS]
 const messagesByConversation = new Map<string, ChatMessage[]>()
+const pendingUploads = new Map<string, Attachment>()
+
+function nextAnswer(conversationId: string): ChatMessage {
+  const reply = MOCK_ASSISTANT_REPLIES[replyCursor % MOCK_ASSISTANT_REPLIES.length]
+  replyCursor += 1
+  return {
+    id: newId(),
+    conversation_id: conversationId,
+    direction: 'assistant',
+    content: reply.content,
+    status: 'sent',
+    sources: [...reply.sources],
+    created_at: new Date(Date.now() + ANSWER_OFFSET_MS).toISOString(),
+  }
+}
+
+function findConversation(conversationId: string): Conversation {
+  const conversation = conversations.find((c) => c.id === conversationId)
+  if (!conversation) throw new Error('Conversation not found')
+  return conversation
+}
 
 function loadMessages(conversationId: string): ChatMessage[] {
   let list = messagesByConversation.get(conversationId)
@@ -121,6 +142,27 @@ export const mockApi: Api = {
       if (index >= 0) conversations.splice(index, 1)
       messagesByConversation.delete(conversationId)
     },
+    async editMessage(conversationId, messageId, request) {
+      await delay(REPLY_DELAY_MS)
+      const conversation = findConversation(conversationId)
+      const list = loadMessages(conversationId)
+      const index = list.findIndex((m) => m.id === messageId)
+      if (index < 0 || list[index].direction !== 'user') throw new Error('Message not found')
+      const question = { ...list[index], content: request.content, edited_at: nowIso(), status: 'sent' as const }
+      const answer = nextAnswer(conversationId)
+      list.splice(index, list.length - index, question, answer)
+      conversation.last_modified_at = nowIso()
+      return ChatResponseDto.fromJson({ conversation, question, message: answer })
+    },
+    async deleteMessage(conversationId, messageId) {
+      await delay(300)
+      const list = loadMessages(conversationId)
+      const index = list.findIndex((m) => m.id === messageId)
+      if (index < 0) throw new Error('Message not found')
+      const count = list[index].direction === 'user' && list[index + 1]?.direction === 'assistant' ? 2 : 1
+      const removed = list.splice(index, count)
+      return new DeletedMessagesDto(removed.map((m) => m.id))
+    },
   },
 
   chat: {
@@ -130,8 +172,11 @@ export const mockApi: Api = {
         conversations.find((c) => c.id === request.conversationId) ??
         newConversation(request.conversationId ?? newId(), titleFor(request.message))
 
-      const reply = MOCK_ASSISTANT_REPLIES[replyCursor % MOCK_ASSISTANT_REPLIES.length]
-      replyCursor += 1
+      const attachments = request.attachmentIds.flatMap((id) => {
+        const attachment = pendingUploads.get(id)
+        pendingUploads.delete(id)
+        return attachment ? [attachment] : []
+      })
       const question: ChatMessage = {
         id: newId(),
         conversation_id: conversation.id,
@@ -139,20 +184,30 @@ export const mockApi: Api = {
         content: request.message,
         status: 'sent',
         sources: null,
+        attachments,
         created_at: nowIso(),
       }
-      const answer: ChatMessage = {
-        id: newId(),
-        conversation_id: conversation.id,
-        direction: 'assistant',
-        content: reply.content,
-        status: 'sent',
-        sources: [...reply.sources],
-        created_at: new Date(Date.now() + ANSWER_OFFSET_MS).toISOString(),
-      }
+      const answer = nextAnswer(conversation.id)
       loadMessages(conversation.id).push(question, answer)
       conversation.last_modified_at = nowIso()
-      return ChatResponseDto.fromJson({ conversation, message: answer })
+      return ChatResponseDto.fromJson({ conversation, question, message: answer })
+    },
+    async upload(file) {
+      await delay(500)
+      const attachment: Attachment = {
+        id: newId(),
+        filename: file.name,
+        mime_type: file.type || 'application/octet-stream',
+        size_bytes: file.size,
+        is_image: file.type.startsWith('image/'),
+        url: URL.createObjectURL(file),
+      }
+      pendingUploads.set(attachment.id, attachment)
+      return AttachmentDto.fromJson(attachment)
+    },
+    async transcribe() {
+      await delay(900)
+      return new TranscriptionDto('Find the lease documents from last month')
     },
   },
 

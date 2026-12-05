@@ -7,11 +7,12 @@ from pgvector.sqlalchemy import Vector
 from pydantic import ValidationError
 from sqlalchemy import DateTime, Enum, ForeignKey, Index, func, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import ModelBase
 from app.core.enumValues import enumValues
 from app.modules.chat.dto.sourceDto import SourceDto
+from app.modules.chat.models.chatUpload import ChatUpload
 from app.modules.mail.models.email import EMBEDDING_DIMENSION
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,11 @@ class Message(ModelBase):
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION))  # reserved
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    uploads: Mapped[list[ChatUpload]] = relationship(
+        order_by=ChatUpload.created_at, lazy="selectin", passive_deletes=True
+    )
 
     __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)
 
