@@ -108,6 +108,10 @@ request. When both pass on a push to `main`, it uploads the web build to
 `./deploy/deploy.sh main`, which installs the build into `app/web/dist`.
 Deploys never overlap, and a failing test stops the deploy.
 
+Pull requests into `main` merge themselves once the web build and the backend
+tests pass, and that merge then deploys. Drafts, pull requests from forks and
+pull requests labelled `no-auto-merge` are left for a person to merge.
+
 It needs these repository secrets (Settings > Secrets and variables > Actions):
 
 | Secret | Value |
