@@ -2,6 +2,12 @@
 # server once everything passes. The web build (app/web/dist) is made here, not
 # committed: the deploy job copies it to the server.
 #
+# Pull requests into main merge themselves once the web build and the tests
+# pass (unless the PR is a draft, comes from a fork or has the label
+# "no-auto-merge"). A merge made by the workflow's own token does not start a
+# new push run, so the auto-merge job starts this workflow on main by hand,
+# which tests main again and deploys it.
+#
 # Deploy secrets (Settings > Secrets and variables > Actions):
 #   DEPLOY_SSH_KEY   private key whose public half is in the server user's ~/.ssh/authorized_keys
 #   DEPLOY_HOST      server address, e.g. 144.24.207.138
@@ -79,10 +85,42 @@ jobs:
       - name: Run tests
         run: uv run --frozen pytest
 
+  auto-merge:
+    name: Auto-merge into main
+    needs: [web-build, backend-tests]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      !contains(github.event.pull_request.labels.*.name, 'no-auto-merge')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: auto-merge-main
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Merge the pull request
+        # --match-head-commit: only merge the exact commit that was tested.
+        run: gh pr merge "$PR" --merge --match-head-commit "$HEAD_SHA"
+      - name: Delete the merged branch
+        run: gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$HEAD_REF" || echo "Branch not deleted"
+      - name: Run CI/CD on main (tests again, then deploy)
+        run: gh workflow run ci.yml --ref main
+
   deploy:
     name: Deploy to server
     needs: [web-build, backend-tests]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production
