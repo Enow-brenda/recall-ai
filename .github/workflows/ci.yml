@@ -1,0 +1,110 @@
+# Test every push and pull request; deploy main to the server once everything passes.
+#
+# Deploy secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_SSH_KEY   private key whose public half is in the server user's ~/.ssh/authorized_keys
+#   DEPLOY_HOST      server address, e.g. 144.24.207.138
+#   DEPLOY_USER      SSH user, e.g. ubuntu
+# Optional:
+#   DEPLOY_PATH      app checkout on the server, absolute or relative to the SSH user's home (default: recall)
+#   DEPLOY_KNOWN_HOSTS  output of `ssh-keyscan <host>`; scanned at deploy time if empty
+name: CI/CD
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: recall
+          POSTGRES_PASSWORD: recall
+          POSTGRES_DB: recall
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U recall"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://recall:recall@127.0.0.1:5432/recall_tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install Python and packages
+        run: uv sync --frozen
+      - name: Run tests
+        run: uv run --frozen pytest
+
+  web-build:
+    name: Web build check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - run: npm ci
+      - name: Committed dist matches the source
+        run: npm run check-build
+      - name: Lint
+        run: npm run lint
+      - name: Type check and build
+        run: npm run build
+
+  deploy:
+    name: Deploy to server
+    needs: [backend-tests, web-build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Check deploy secrets
+        run: |
+          missing=""
+          for name in DEPLOY_SSH_KEY DEPLOY_HOST DEPLOY_USER; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
+          fi
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$DEPLOY_HOST" > ~/.ssh/known_hosts
+          fi
+      - name: Deploy main
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd '${DEPLOY_PATH:-recall}' && ./deploy/deploy.sh main"

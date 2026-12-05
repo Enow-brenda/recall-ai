@@ -99,6 +99,26 @@ cd /srv/recall/app && ./deploy/deploy.sh dev
 
 Logs: `journalctl -u recall -u recall-worker -f`
 
+### Automatic deploys (GitHub Actions)
+
+`.github/workflows/ci.yml` runs the backend tests (against Postgres + pgvector)
+and the web build check on every push and pull request. When both pass on a
+push to `main`, it SSHes into the server and runs `./deploy/deploy.sh main`.
+Deploys never overlap, and a failing test stops the deploy.
+
+It needs these repository secrets (Settings > Secrets and variables > Actions):
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_SSH_KEY` | private key of a dedicated deploy key pair; its public half goes in the server user's `~/.ssh/authorized_keys` |
+| `DEPLOY_HOST` | the server's address |
+| `DEPLOY_USER` | the SSH user that owns the app checkout |
+| `DEPLOY_PATH` | optional: the app checkout, absolute or relative to that user's home (default `recall`) |
+| `DEPLOY_KNOWN_HOSTS` | optional: output of `ssh-keyscan <host>`, to pin the host key |
+
+That user must be able to `git pull` the repository and run
+`sudo systemctl restart recall recall-worker` without a password.
+
 ## 7. Real-time Gmail (optional)
 
 Without this, new mail shows up at the next periodic sync (every
