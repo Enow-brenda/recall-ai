@@ -84,6 +84,8 @@ TRANSCRIBE_PROMPT = (
     "Reply with ONLY the transcript, no quotes or notes. If nothing is said, reply with nothing."
 )
 ATTACHMENT_TEXT_CHARS = 6000
+DIGEST_MIN_POINTS = 2
+DIGEST_MAX_POINTS = 5
 
 
 class LlmService:
@@ -174,6 +176,26 @@ class LlmService:
             "Answer:"
         )
         return self._generate(_Prompt(prompt, media), ANSWER_TEMPERATURE)
+
+    def summarizeDigest(self, sources: Sequence[LlmSource]) -> str:
+        """A few plain-text bullet lines on what in today's mail needs the user. Empty without sources."""
+        if not sources:
+            return ""
+        blocks = [
+            f"- From: {source.sender or 'unknown'} | Subject: {source.subject or '(no subject)'}\n    {source.snippet}"
+            for source in sources
+        ]
+        prompt = (
+            "You write the daily email digest for Recall, an assistant over the user's own inbox.\n"
+            "Rules:\n"
+            f"- Write {DIGEST_MIN_POINTS} to {DIGEST_MAX_POINTS} short lines, each starting with \"• \", "
+            "on what needs the user's attention or action (replies, deadlines, payments, meetings).\n"
+            "- Name the sender or subject so each line can be found. Never invent details.\n"
+            "- Plain text only: no markdown, no headings, no introduction.\n\n"
+            f"Today's emails:\n{chr(10).join(blocks)}\n\n"
+            "Digest:"
+        )
+        return self._generate(prompt, ANSWER_TEMPERATURE).strip()
 
     def transcribe(self, audio: bytes, mimeType: str) -> str:
         """Speech to text for voice input (Gemini only: it accepts audio)."""

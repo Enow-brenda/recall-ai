@@ -19,6 +19,11 @@ class TelegramLinkRepository:
     def findByTokenHash(self, tokenHash: str) -> TelegramLink | None:
         return self.session.scalars(select(TelegramLink).where(TelegramLink.link_token_hash == tokenHash)).first()
 
+    def listDigestSubscribers(self) -> list[TelegramLink]:
+        """Linked chats with the daily digest switched on."""
+        query = select(TelegramLink).where(TelegramLink.chat_id.is_not(None), TelegramLink.digest_enabled.is_(True))
+        return list(self.session.scalars(query))
+
     def add(self, link: TelegramLink) -> TelegramLink:
         self.session.add(link)
         return link

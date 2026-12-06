@@ -241,6 +241,9 @@ export const mockApi: Api = {
       if (change.alertCategories !== undefined) MOCK_TELEGRAM.alert_categories = [...change.alertCategories]
       if (change.importantSenders !== undefined) MOCK_TELEGRAM.important_senders = [...change.importantSenders]
       if (change.importantTopics !== undefined) MOCK_TELEGRAM.important_topics = [...change.importantTopics]
+      if (change.digestEnabled !== undefined) MOCK_TELEGRAM.digest_enabled = change.digestEnabled
+      if (change.digestHour !== undefined) MOCK_TELEGRAM.digest_hour = change.digestHour
+      if (change.timeZone !== undefined) MOCK_TELEGRAM.time_zone = change.timeZone
       return TelegramStatusDto.fromJson(MOCK_TELEGRAM)
     },
     async disconnect() {

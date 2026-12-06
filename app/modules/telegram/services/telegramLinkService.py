@@ -81,6 +81,12 @@ class TelegramLinkService:
             link.important_senders = request.important_senders
         if request.important_topics is not None:
             link.important_topics = request.important_topics
+        if request.digest_enabled is not None:
+            link.digest_enabled = request.digest_enabled
+        if request.digest_hour is not None:
+            link.digest_hour = request.digest_hour
+        if request.time_zone is not None:
+            link.time_zone = request.time_zone
         self.session.commit()
         return self.status(userId)
 

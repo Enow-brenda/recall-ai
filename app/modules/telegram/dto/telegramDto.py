@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.telegram.alertCategories import DEFAULT_ALERT_CATEGORIES, AlertCategory, parseCategories
@@ -9,8 +11,9 @@ from app.modules.telegram.alertInterests import (
     normalizeSender,
     normalizeTopic,
 )
+from app.modules.telegram.models.telegramLink import DEFAULT_DIGEST_HOUR, DEFAULT_TIME_ZONE, TelegramLink
 
-from app.modules.telegram.models.telegramLink import TelegramLink
+LAST_HOUR = 23
 
 
 class TelegramStatusDto(BaseModel):
@@ -23,6 +26,9 @@ class TelegramStatusDto(BaseModel):
     alert_categories: list[AlertCategory] = [AlertCategory(value) for value in DEFAULT_ALERT_CATEGORIES]
     important_senders: list[str] = []
     important_topics: list[str] = []
+    digest_enabled: bool = False
+    digest_hour: int = DEFAULT_DIGEST_HOUR
+    time_zone: str = DEFAULT_TIME_ZONE
     bot_username: str | None = None
 
     @classmethod
@@ -36,6 +42,9 @@ class TelegramStatusDto(BaseModel):
             alert_categories=parseCategories(link.alert_categories if link is not None else DEFAULT_ALERT_CATEGORIES),
             important_senders=list(link.important_senders or []) if link is not None else [],
             important_topics=list(link.important_topics or []) if link is not None else [],
+            digest_enabled=link.digest_enabled if link is not None else False,
+            digest_hour=link.digest_hour if link is not None else DEFAULT_DIGEST_HOUR,
+            time_zone=link.time_zone if link is not None else DEFAULT_TIME_ZONE,
             bot_username=botUsername,
         )
 
@@ -62,6 +71,20 @@ class TelegramSettingsDto(BaseModel):
     alert_categories: list[AlertCategory] | None = None
     important_senders: list[str] | None = Field(default=None, max_length=MAX_IMPORTANT_SENDERS)
     important_topics: list[str] | None = Field(default=None, max_length=MAX_IMPORTANT_TOPICS)
+    digest_enabled: bool | None = None
+    digest_hour: int | None = Field(default=None, ge=0, le=LAST_HOUR)
+    time_zone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("time_zone")
+    @classmethod
+    def knownTimeZone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError(f"Unknown time zone: {value[:64]}")
+        return value
 
     @field_validator("important_senders")
     @classmethod

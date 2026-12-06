@@ -1,12 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, SmallInteger, String, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import ModelBase
 from app.modules.telegram.alertCategories import DEFAULT_ALERT_CATEGORIES
+
+DEFAULT_DIGEST_HOUR = 8
+DEFAULT_TIME_ZONE = "UTC"
 
 
 class TelegramLink(ModelBase):
@@ -40,6 +43,11 @@ class TelegramLink(ModelBase):
     # words) whose new mail always alerts, whatever its category.
     important_senders: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     important_topics: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    # A summary of the last day's mail, sent once a day at digest_hour in time_zone.
+    digest_enabled: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    digest_hour: Mapped[int] = mapped_column(SmallInteger, default=DEFAULT_DIGEST_HOUR, server_default=text(str(DEFAULT_DIGEST_HOUR)))
+    time_zone: Mapped[str] = mapped_column(String(64), default=DEFAULT_TIME_ZONE, server_default=DEFAULT_TIME_ZONE)
+    digest_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The Recall conversation that questions asked on Telegram go to.
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
 

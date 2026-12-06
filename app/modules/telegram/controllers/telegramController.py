@@ -8,7 +8,13 @@ from app.core.database import database
 from app.core.dto.apiResponseDto import ApiResponseDto
 from app.core.exceptions import PermissionDeniedError
 from app.modules.telegram.dto.telegramDto import TelegramSettingsDto, TelegramUpdateDto
-from app.modules.telegram.services.telegramBotService import TelegramAnswerService, TelegramBotService
+from app.modules.telegram.services.telegramBotService import (
+    PendingDigest,
+    PendingQuestion,
+    TelegramAnswerService,
+    TelegramBotService,
+    TelegramDigestSender,
+)
 from app.modules.telegram.services.telegramLinkService import TelegramLinkService
 from app.modules.users.models.user import User
 
@@ -38,8 +44,10 @@ class TelegramController:
         expected = settings.telegram_webhook_secret
         if not settings.telegramEnabled() or not secret or not secrets.compare_digest(secret, expected):
             raise PermissionDeniedError("Invalid webhook secret")
-        question = TelegramBotService(self.session).handleUpdate(update)
-        if question is not None:
-            # Answer after replying 200, so Telegram does not resend the update.
-            background.add_task(TelegramAnswerService(database).answer, question)
+        pending = TelegramBotService(self.session).handleUpdate(update)
+        # Answer after replying 200, so Telegram does not resend the update.
+        if isinstance(pending, PendingQuestion):
+            background.add_task(TelegramAnswerService(database).answer, pending)
+        elif isinstance(pending, PendingDigest):
+            background.add_task(TelegramDigestSender(database).send, pending)
         return ApiResponseDto.ok(None, "Received")

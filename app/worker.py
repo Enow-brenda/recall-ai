@@ -1,4 +1,4 @@
-"""Background worker: runs queued jobs and the periodic inbox sync.
+"""Background worker: runs queued jobs, the periodic inbox sync and the daily digests.
 
 Run it next to the web server:  uv run python -m app.worker
 """
@@ -13,18 +13,22 @@ from app.core.database import Database, database
 from app.core.logging import setupLogging
 from app.modules.jobs.services.jobRunner import JobRunner
 from app.modules.jobs.services.syncScheduler import SyncScheduler
+from app.modules.telegram.services.dailyDigestService import DailyDigestScheduler
 
 logger = logging.getLogger(__name__)
 
 SECONDS_PER_MINUTE = 60
+DIGEST_CHECK_SECONDS = 5 * SECONDS_PER_MINUTE
 
 
 class Worker:
     def __init__(self, database: Database):
         self.runner = JobRunner(database)
         self.scheduler = SyncScheduler(database)
+        self.digests = DailyDigestScheduler(database)
         self.running = True
         self.nextScheduleAt = 0.0
+        self.nextDigestCheckAt = 0.0
 
     def stop(self, *args) -> None:
         # Finish the current job, then exit.
@@ -50,6 +54,9 @@ class Worker:
                 logger.info("Requeued %d jobs left running by a stopped worker", requeued)
             self.scheduler.enqueueActiveAccounts()
             self.nextScheduleAt = time.monotonic() + settings.sync_interval_minutes * SECONDS_PER_MINUTE
+        if time.monotonic() >= self.nextDigestCheckAt:
+            self.nextDigestCheckAt = time.monotonic() + DIGEST_CHECK_SECONDS
+            self.digests.sendDue()
         if not self.runner.runNext():
             time.sleep(settings.worker_poll_seconds)
 

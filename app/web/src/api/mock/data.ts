@@ -205,6 +205,9 @@ export const MOCK_TELEGRAM: TelegramStatus = {
   alert_categories: ['important'],
   important_senders: [],
   important_topics: [],
+  digest_enabled: false,
+  digest_hour: 8,
+  time_zone: 'UTC',
   bot_username: 'RecallInboxBot',
 }
 
