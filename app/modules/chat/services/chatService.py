@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import InvalidRequestError, QuotaExceededError
 from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
-from app.modules.accounts.models.provider import ProviderKey
 from app.modules.chat.dto.chatMessageDto import ChatMessageDto, ChatRequestDto, ChatResponseDto, EditMessageDto
 from app.modules.chat.dto.conversationDto import ConversationDto
 from app.modules.chat.dto.sourceDto import SourceDto, SourceType
@@ -18,6 +17,7 @@ from app.modules.chat.services.conversationService import ConversationService
 from app.modules.chat.services.llmService import LlmAttachment, LlmQuotaLimitedError, LlmService, LlmSource
 from app.modules.chat.services.searchService import SearchHit, SearchService
 from app.modules.mail.models.email import Email
+from app.modules.mail.services.emailViewService import gmailMessageUrl
 from app.modules.users.models.user import User
 from app.modules.users.services.usageService import UsageService
 
@@ -26,7 +26,6 @@ SNIPPET_CHARS = 300
 SOURCES_FOR_PROMPT = 5
 HISTORY_TURNS = 10
 FALLBACK_SOURCE_COUNT = 2  # cards shown when the model cites nothing
-GMAIL_MESSAGE_URL = "https://mail.google.com/mail/u/0/#all/{external_id}"
 
 SMALL_TALK_REPLY = "Hi! I can search your connected inbox — try a sender, topic, or date-range question."
 NOT_FOUND_REPLY = "I couldn't find anything about that in your connected accounts."
@@ -205,6 +204,4 @@ class ChatService:
 
     @staticmethod
     def _sourceUrl(providerKey: str | None, email: Email) -> str | None:
-        if providerKey == ProviderKey.GMAIL.value and email.external_id:
-            return GMAIL_MESSAGE_URL.format(external_id=email.external_id)
-        return None
+        return gmailMessageUrl(providerKey, email)

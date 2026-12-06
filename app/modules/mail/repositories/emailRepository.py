@@ -4,8 +4,9 @@ from collections.abc import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app.modules.mail.models.attachment import Attachment
 from app.modules.mail.models.email import Email
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,23 @@ class EmailRepository:
             query = select(Email.external_id).where(Email.account_id == accountId, Email.external_id.in_(chunk))
             stored.update(self.session.scalars(query))
         return stored
+
+    def findOwned(self, emailId: uuid.UUID, userId: uuid.UUID) -> Email | None:
+        query = (
+            select(Email)
+            .options(selectinload(Email.attachments), selectinload(Email.links))
+            .where(Email.id == emailId, Email.user_id == userId)
+        )
+        return self.session.scalars(query).first()
+
+    def findOwnedByAttachment(self, attachmentId: uuid.UUID, userId: uuid.UUID) -> Email | None:
+        query = (
+            select(Email)
+            .join(Attachment, Attachment.email_id == Email.id)
+            .options(selectinload(Email.attachments), selectinload(Email.links))
+            .where(Attachment.id == attachmentId, Email.user_id == userId)
+        )
+        return self.session.scalars(query).first()
 
     def listForAccount(self, accountId: uuid.UUID) -> list[Email]:
         query = select(Email).where(Email.account_id == accountId).order_by(Email.external_id)
