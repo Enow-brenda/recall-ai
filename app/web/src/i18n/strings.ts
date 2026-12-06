@@ -141,6 +141,15 @@ const en = {
     indexingTitle: 'Recall is reading your inbox',
     indexingBody: 'Emails, attachments and links are being indexed so you can ask anything.',
     hello: 'What would you like to recall?',
+    commandsLabel: 'Commands',
+    commands: {
+      '/digest': 'Summary of the last 24 hours of mail',
+      '/digest on': 'Get the digest on Telegram every morning',
+      '/digest off': 'Stop the daily Telegram digest',
+      '/alerts on': 'Important-mail alerts on Telegram',
+      '/alerts off': 'Stop important-mail alerts',
+      '/help': 'What you can type here',
+    },
     lede: 'Ask about a sender, a file, a link or a date. Every answer shows the emails it came from.',
     suggestions: [
       'What was the invoice amount from Safi Studio?',
@@ -491,6 +500,15 @@ const fr: Strings = {
     indexingTitle: 'Recall lit votre boîte mail',
     indexingBody: 'E-mails, pièces jointes et liens sont indexés pour que vous puissiez tout demander.',
     hello: 'Que voulez-vous retrouver ?',
+    commandsLabel: 'Commandes',
+    commands: {
+      '/digest': 'Résumé des dernières 24 heures de mails',
+      '/digest on': 'Recevoir le résumé sur Telegram chaque matin',
+      '/digest off': 'Arrêter le résumé quotidien sur Telegram',
+      '/alerts on': 'Alertes e-mails importants sur Telegram',
+      '/alerts off': 'Arrêter les alertes e-mails importants',
+      '/help': 'Ce que vous pouvez taper ici',
+    },
     lede: 'Interrogez un expéditeur, un fichier, un lien ou une date. Chaque réponse montre les e-mails d’origine.',
     suggestions: [
       'Quel était le montant de la facture de Safi Studio ?',

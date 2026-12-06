@@ -1,5 +1,8 @@
 import html
 import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import httpx
 
@@ -12,6 +15,8 @@ TIMEOUT_SECONDS = 15
 MAX_MESSAGE_CHARS = 4096  # Telegram's limit for one message
 HTTP_FORBIDDEN = 403
 ELLIPSIS = "…"
+# Telegram shows "typing…" for about 5 seconds; resend it a little sooner.
+TYPING_REFRESH_SECONDS = 4.0
 
 
 class TelegramError(Exception):
@@ -45,6 +50,25 @@ class TelegramClient:
             self.call("sendChatAction", {"chat_id": chatId, "action": "typing"})
         except TelegramError:
             pass  # only a hint; the answer still goes out
+
+    @contextmanager
+    def keepTyping(self, chatId: int) -> Iterator[None]:
+        """Shows "typing…" in the chat until the block ends, however long the reply takes."""
+        done = threading.Event()
+
+        def refresh() -> None:
+            while True:
+                self.sendTyping(chatId)
+                if done.wait(TYPING_REFRESH_SECONDS):
+                    return
+
+        thread = threading.Thread(target=refresh, name=f"telegram-typing-{chatId}", daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            done.set()
+            thread.join(timeout=TIMEOUT_SECONDS)
 
     def setWebhook(self, url: str, secret: str) -> None:
         self.call("setWebhook", {"url": url, "secret_token": secret, "allowed_updates": ["message"]})

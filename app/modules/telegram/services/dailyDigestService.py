@@ -1,5 +1,7 @@
 import logging
+import uuid
 from collections import Counter
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -12,7 +14,13 @@ from app.modules.accounts.repositories.connectedAccountRepository import Connect
 from app.modules.chat.services.llmService import LlmService, LlmSource
 from app.modules.mail.models.email import Email
 from app.modules.mail.repositories.emailRepository import EmailRepository
-from app.modules.telegram.alertCategories import AlertCategory, emailMatches, isMailingList, parseCategories
+from app.modules.telegram.alertCategories import (
+    DEFAULT_ALERT_CATEGORIES,
+    AlertCategory,
+    emailMatches,
+    isMailingList,
+    parseCategories,
+)
 from app.modules.telegram.models.telegramLink import DEFAULT_TIME_ZONE, TelegramLink
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 from app.modules.telegram.services.importantMailNotifier import ImportantMailNotifier
@@ -42,6 +50,18 @@ def zoneFor(name: str | None) -> ZoneInfo:
         return ZoneInfo(name or DEFAULT_TIME_ZONE)
     except (ZoneInfoNotFoundError, ValueError):
         return ZoneInfo(DEFAULT_TIME_ZONE)
+
+
+@dataclass
+class DailyDigest:
+    """What a digest says, before it is formatted for Telegram or the web chat."""
+
+    day: str
+    total: int
+    accounts: list[tuple[str, int]] = field(default_factory=list)  # per inbox, when there are several
+    summary: str = ""  # the AI's note; empty when it was unavailable
+    important: list[Email] = field(default_factory=list)
+    bulk: list[str] = field(default_factory=list)  # "3 newsletters", "1 promotion"
 
 
 class DailyDigestService:
@@ -95,54 +115,59 @@ class DailyDigestService:
         return link.digest_sent_at is None or link.digest_sent_at < scheduledAt
 
     def build(self, link: TelegramLink, now: datetime) -> str:
+        return self.formatTelegram(self.collect(link.user_id, link, now))
+
+    def collect(self, userId: uuid.UUID, link: TelegramLink | None, now: datetime) -> DailyDigest:
+        """The last 24 hours of inbox mail. Without a Telegram link, the default alert choices apply."""
         emails = [
             email
-            for email in EmailRepository(self.session).listInboxSince(link.user_id, now - DIGEST_WINDOW, MAX_DIGEST_EMAILS)
+            for email in EmailRepository(self.session).listInboxSince(userId, now - DIGEST_WINDOW, MAX_DIGEST_EMAILS)
             if email.sender_authenticated is not False
         ]
-        day = now.astimezone(zoneFor(link.time_zone)).strftime(DATE_FORMAT)
-        lines = [f"☀️ <b>Your daily digest</b> · {day}"]
+        digest = DailyDigest(day=now.astimezone(zoneFor(link.time_zone if link else None)).strftime(DATE_FORMAT), total=len(emails))
         if not emails:
-            return "\n".join([*lines, "", NO_MAIL_TEXT])
+            return digest
 
-        categories = parseCategories(link.alert_categories)
-        senders, topics = list(link.important_senders or []), list(link.important_topics or [])
-        important = [
+        categories = parseCategories(link.alert_categories if link else DEFAULT_ALERT_CATEGORIES)
+        senders = list(link.important_senders or []) if link else []
+        topics = list(link.important_topics or []) if link else []
+        digest.important = [
             email
             for email in emails
             if ImportantMailNotifier.isImportant(email, categories, now=now, senders=senders, topics=topics)
         ]
         personal = [email for email in emails if emailMatches(email, AlertCategory.PERSONAL)]
+        digest.accounts = self.accountCounts(userId, emails)
+        digest.summary = self.summarize(digest.important or personal)
+        digest.bulk = self.bulkCounts(emails)
+        return digest
 
-        lines.append(f"<b>{self.plural(len(emails), 'new email')}</b> in the last 24 hours")
-        lines += self.accountLines(link, emails)
-
-        summary = self.summarize(important or personal)
-        if summary:
-            lines += ["", "<b>What needs you</b>", TelegramClient.escape(summary)]
-
-        if important:
-            lines += ["", f"<b>Important ({len(important)})</b>"]
-            lines += [self.emailLine(email) for email in important[:MAX_IMPORTANT_LISTED]]
-            extra = len(important) - MAX_IMPORTANT_LISTED
+    @classmethod
+    def formatTelegram(cls, digest: DailyDigest) -> str:
+        lines = [f"☀️ <b>Your daily digest</b> · {digest.day}"]
+        if not digest.total:
+            return "\n".join([*lines, "", NO_MAIL_TEXT])
+        lines.append(f"<b>{cls.plural(digest.total, 'new email')}</b> in the last 24 hours")
+        lines += [f"· {TelegramClient.escape(label)}: {count}" for label, count in digest.accounts]
+        if digest.summary:
+            lines += ["", "<b>What needs you</b>", TelegramClient.escape(digest.summary)]
+        if digest.important:
+            lines += ["", f"<b>Important ({len(digest.important)})</b>"]
+            lines += [cls.emailLine(email) for email in digest.important[:MAX_IMPORTANT_LISTED]]
+            extra = len(digest.important) - MAX_IMPORTANT_LISTED
             if extra > 0:
                 lines.append(f"…and {extra} more")
-
-        rest = self.restLine(emails)
-        if rest:
-            lines += ["", rest]
+        if digest.bulk:
+            lines += ["", "📰 " + " · ".join(digest.bulk)]
         return "\n".join(lines)
 
-    def accountLines(self, link: TelegramLink, emails: list[Email]) -> list[str]:
-        """Per-inbox counts, only when the user has more than one inbox."""
+    def accountCounts(self, userId: uuid.UUID, emails: list[Email]) -> list[tuple[str, int]]:
+        """(Inbox label, emails), only when the user has more than one inbox."""
         counts = Counter(email.account_id for email in emails)
         if len(counts) < 2:
             return []
-        labels = {account.id: account.display_label for account in ConnectedAccountRepository(self.session).listForUser(link.user_id)}
-        return [
-            f"· {TelegramClient.escape(labels.get(accountId, 'Inbox'))}: {count}"
-            for accountId, count in counts.most_common()
-        ]
+        labels = {account.id: account.display_label for account in ConnectedAccountRepository(self.session).listForUser(userId)}
+        return [(labels.get(accountId, "Inbox"), count) for accountId, count in counts.most_common()]
 
     def summarize(self, emails: list[Email]) -> str:
         """The AI's take on what needs the user; empty when the AI is unavailable."""
@@ -156,10 +181,22 @@ class DailyDigestService:
             for email in emails[:MAX_SUMMARY_SOURCES]
         ]
         try:
-            return TelegramFormatter.shorten(self.llm.summarizeDigest(sources), SUMMARY_CHARS) if sources else ""
+            return self.cleanSummary(self.llm.summarizeDigest(sources)) if sources else ""
         except Exception:
             logger.warning("Digest summary unavailable; sending the digest without it", exc_info=True)
             return ""
+
+    @staticmethod
+    def cleanSummary(text: str) -> str:
+        """One line per point, as the AI wrote them, within SUMMARY_CHARS."""
+        lines = [" ".join(line.split()) for line in (text or "").splitlines()]
+        kept, used = [], 0
+        for line in filter(None, lines):
+            if used + len(line) > SUMMARY_CHARS:
+                break
+            kept.append(line)
+            used += len(line)
+        return "\n".join(kept)
 
     @staticmethod
     def emailLine(email: Email) -> str:
@@ -170,15 +207,14 @@ class DailyDigestService:
         return f'• <b>{TelegramClient.escape(sender)}</b> · <a href="{url}">{TelegramClient.escape(subject)}</a>'
 
     @classmethod
-    def restLine(cls, emails: list[Email]) -> str:
+    def bulkCounts(cls, emails: list[Email]) -> list[str]:
         """How much of the day's mail was bulk: newsletters, promotions, social."""
         parts = [
             (sum(isMailingList(email) for email in emails), "newsletter"),
             (sum(emailMatches(email, AlertCategory.PROMOTIONS) for email in emails), "promotion"),
             (sum(emailMatches(email, AlertCategory.SOCIAL) for email in emails), "social update"),
         ]
-        counted = [cls.plural(count, noun) for count, noun in parts if count]
-        return "📰 " + " · ".join(counted) if counted else ""
+        return [cls.plural(count, noun) for count, noun in parts if count]
 
     @staticmethod
     def plural(count: int, noun: str) -> str:

@@ -61,7 +61,7 @@ def setUpInbox(client):
 
 def testTheDigestSummarizesTheLastDay(client, telegram, monkeypatch):
     seen = []
-    monkeypatch.setattr(LlmService, "summarizeDigest", lambda self, sources: seen.extend(sources) or "• Sign the <contract> from Boss")
+    monkeypatch.setattr(LlmService, "summarizeDigest", lambda self, sources: seen.extend(sources) or "• Sign the <contract> from Boss\n\n• Reply to Ana")
     user = setUpInbox(client)
     with database.sessionScope() as session:
         link = TelegramLinkRepository(session).findForUser(user.id)
@@ -70,7 +70,7 @@ def testTheDigestSummarizesTheLastDay(client, telegram, monkeypatch):
     text = sentTexts(telegram)[-1]
     assert "Your daily digest" in text
     assert "3 new emails" in text  # not the old, archived or spoofed ones
-    assert "• Sign the &lt;contract&gt; from Boss" in text
+    assert "• Sign the &lt;contract&gt; from Boss\n• Reply to Ana" in text
     assert "Important (1)" in text and "Contract to sign" in text and "#all/e1" in text
     assert "1 newsletter · 1 promotion" in text
     assert [source.subject for source in seen] == ["Contract to sign"]

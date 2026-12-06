@@ -12,6 +12,7 @@ from app.modules.chat.dto.sourceDto import SourceDto, SourceType
 from app.modules.chat.models.chatUpload import ChatUpload
 from app.modules.chat.models.conversation import Conversation
 from app.modules.chat.models.message import Message
+from app.modules.chat.services.chatCommandService import ChatCommandService
 from app.modules.chat.services.chatUploadService import ChatUploadService
 from app.modules.chat.services.conversationService import ConversationService
 from app.modules.chat.services.llmService import LlmAttachment, LlmQuotaLimitedError, LlmService, LlmSource
@@ -106,6 +107,9 @@ class ChatService:
     ) -> tuple[str, list[SourceDto], bool]:
         text = question.content or ""
         attachments = [self._toLlmAttachment(upload) for upload in self.uploads.withData(question.id)]
+        if not attachments and ChatCommandService.isCommand(text):
+            reply = ChatCommandService(self.session).run(user, text)
+            return reply.content, reply.sources, False
         if not attachments and self.isSmallTalk(text):
             return SMALL_TALK_REPLY, [], False
 
