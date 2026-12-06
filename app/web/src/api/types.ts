@@ -12,7 +12,7 @@ import type {
 } from './dto/chatDto'
 import type { SubscriptionDto, UnsubscribeRequestDto, UnsubscribeResultDto } from './dto/subscriptionDto'
 import type { SupportRequestDto } from './dto/supportDto'
-import type { TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto } from './dto/telegramDto'
+import type { SenderSuggestionDto, TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto } from './dto/telegramDto'
 import type { DeleteAccountDto, UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 /**
@@ -57,6 +57,7 @@ export interface Api {
     connect: () => Promise<TelegramConnectDto>
     update: (request: TelegramSettingsDto) => Promise<TelegramStatusDto>
     disconnect: () => Promise<TelegramStatusDto>
+    senders: () => Promise<SenderSuggestionDto[]>
   }
   subscriptions: {
     list: () => Promise<SubscriptionDto[]>

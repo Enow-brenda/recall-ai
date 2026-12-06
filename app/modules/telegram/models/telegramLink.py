@@ -36,6 +36,10 @@ class TelegramLink(ModelBase):
     alert_categories: Mapped[list] = mapped_column(
         JSONB, default=lambda: list(DEFAULT_ALERT_CATEGORIES), server_default=text("'[\"important\"]'::jsonb")
     )
+    # People (lower-case addresses) and topics (preset keys or the user's own
+    # words) whose new mail always alerts, whatever its category.
+    important_senders: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
+    important_topics: Mapped[list] = mapped_column(JSONB, default=list, server_default=text("'[]'::jsonb"))
     # The Recall conversation that questions asked on Telegram go to.
     conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id", ondelete="SET NULL"))
 

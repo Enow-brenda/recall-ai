@@ -1,6 +1,14 @@
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.telegram.alertCategories import DEFAULT_ALERT_CATEGORIES, AlertCategory, parseCategories
+from app.modules.telegram.alertInterests import (
+    MAX_IMPORTANT_SENDERS,
+    MAX_IMPORTANT_TOPICS,
+    MAX_TOPIC_CHARS,
+    MIN_TOPIC_CHARS,
+    normalizeSender,
+    normalizeTopic,
+)
 
 from app.modules.telegram.models.telegramLink import TelegramLink
 
@@ -13,6 +21,8 @@ class TelegramStatusDto(BaseModel):
     username: str | None = None
     alerts_enabled: bool = True
     alert_categories: list[AlertCategory] = [AlertCategory(value) for value in DEFAULT_ALERT_CATEGORIES]
+    important_senders: list[str] = []
+    important_topics: list[str] = []
     bot_username: str | None = None
 
     @classmethod
@@ -24,8 +34,18 @@ class TelegramStatusDto(BaseModel):
             username=link.telegram_username if linked else None,
             alerts_enabled=link.alerts_enabled if link is not None else True,
             alert_categories=parseCategories(link.alert_categories if link is not None else DEFAULT_ALERT_CATEGORIES),
+            important_senders=list(link.important_senders or []) if link is not None else [],
+            important_topics=list(link.important_topics or []) if link is not None else [],
             bot_username=botUsername,
         )
+
+
+class SenderSuggestionDto(BaseModel):
+    """Someone who writes to the user, offered when picking important people."""
+
+    address: str
+    name: str | None = None
+    email_count: int
 
 
 class TelegramConnectDto(BaseModel):
@@ -40,6 +60,32 @@ class TelegramSettingsDto(BaseModel):
 
     alerts_enabled: bool | None = None
     alert_categories: list[AlertCategory] | None = None
+    important_senders: list[str] | None = Field(default=None, max_length=MAX_IMPORTANT_SENDERS)
+    important_topics: list[str] | None = Field(default=None, max_length=MAX_IMPORTANT_TOPICS)
+
+    @field_validator("important_senders")
+    @classmethod
+    def emailAddresses(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        addresses = []
+        for item in value:
+            address = normalizeSender(item)
+            if address is None:
+                raise ValueError(f"Not an email address: {item[:80]}")
+            addresses.append(address)
+        return list(dict.fromkeys(addresses))
+
+    @field_validator("important_topics")
+    @classmethod
+    def topicWords(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        topics = [normalizeTopic(item) for item in value]
+        for topic in topics:
+            if not MIN_TOPIC_CHARS <= len(topic) <= MAX_TOPIC_CHARS:
+                raise ValueError(f"Topics are {MIN_TOPIC_CHARS} to {MAX_TOPIC_CHARS} characters")
+        return list(dict.fromkeys(topics))
 
     @field_validator("alert_categories")
     @classmethod

@@ -191,6 +191,8 @@ the same search, quota and conversation history as the web chat (`/new` starts
 a new conversation). Alerts are sent by the worker after an incremental sync,
 for new inbox mail in the categories each user picks in Settings (Important,
 Primary, Updates, Social, Promotions, Forums, Newsletters; default Important),
+or from the people and about the topics (Tech, Events, Football, School, or
+their own words) they mark as important,
 never for senders that failed DKIM/SPF; the first full sync of an inbox never
 alerts.
 

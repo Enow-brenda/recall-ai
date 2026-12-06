@@ -3,12 +3,20 @@ import { ApiContractError, JsonReader } from '../json'
 export const ALERT_CATEGORIES = ['important', 'personal', 'updates', 'social', 'promotions', 'forums', 'newsletters'] as const
 export type AlertCategory = (typeof ALERT_CATEGORIES)[number]
 
+/** Ready-made topics; anything else in importantTopics is the user's own words. */
+export const PRESET_TOPICS = ['tech', 'events', 'football', 'school'] as const
+export type PresetTopic = (typeof PRESET_TOPICS)[number]
+export const MAX_IMPORTANT_SENDERS = 50
+export const MAX_IMPORTANT_TOPICS = 20
+
 export class TelegramStatusDto {
   readonly available: boolean
   readonly linked: boolean
   readonly username: string | null
   readonly alertsEnabled: boolean
   readonly alertCategories: AlertCategory[]
+  readonly importantSenders: string[]
+  readonly importantTopics: string[]
   readonly botUsername: string | null
 
   constructor(
@@ -17,6 +25,8 @@ export class TelegramStatusDto {
     username: string | null,
     alertsEnabled: boolean,
     alertCategories: AlertCategory[],
+    importantSenders: string[],
+    importantTopics: string[],
     botUsername: string | null,
   ) {
     this.available = available
@@ -24,6 +34,8 @@ export class TelegramStatusDto {
     this.username = username
     this.alertsEnabled = alertsEnabled
     this.alertCategories = alertCategories
+    this.importantSenders = importantSenders
+    this.importantTopics = importantTopics
     this.botUsername = botUsername
   }
 
@@ -35,6 +47,8 @@ export class TelegramStatusDto {
       r.optionalString('username'),
       r.boolean('alerts_enabled'),
       r.optionalList('alert_categories', readAlertCategory),
+      r.optionalList('important_senders', readString),
+      r.optionalList('important_topics', readString),
       r.optionalString('bot_username'),
     )
   }
@@ -58,6 +72,11 @@ export class TelegramConnectDto {
   }
 }
 
+function readString(json: unknown, path: string): string {
+  if (typeof json !== 'string') throw new ApiContractError(path, 'a string')
+  return json
+}
+
 function readAlertCategory(json: unknown, path: string): AlertCategory {
   if (typeof json !== 'string' || !(ALERT_CATEGORIES as readonly string[]).includes(json)) {
     throw new ApiContractError(path, `one of ${ALERT_CATEGORIES.join(', ')}`)
@@ -65,20 +84,44 @@ function readAlertCategory(json: unknown, path: string): AlertCategory {
   return json as AlertCategory
 }
 
-/** A change to the Telegram settings; fields left null keep their value. */
-export class TelegramSettingsDto {
-  readonly alertsEnabled: boolean | null
-  readonly alertCategories: AlertCategory[] | null
+export interface TelegramSettingsChange {
+  alertsEnabled?: boolean
+  alertCategories?: AlertCategory[]
+  importantSenders?: string[]
+  importantTopics?: string[]
+}
 
-  constructor(alertsEnabled: boolean | null, alertCategories: AlertCategory[] | null = null) {
-    this.alertsEnabled = alertsEnabled
-    this.alertCategories = alertCategories
+/** A change to the Telegram settings; fields left out keep their value. */
+export class TelegramSettingsDto {
+  readonly change: TelegramSettingsChange
+
+  constructor(change: TelegramSettingsChange) {
+    this.change = change
   }
 
   toJson(): Record<string, unknown> {
     const json: Record<string, unknown> = {}
-    if (this.alertsEnabled !== null) json.alerts_enabled = this.alertsEnabled
-    if (this.alertCategories !== null) json.alert_categories = this.alertCategories
+    if (this.change.alertsEnabled !== undefined) json.alerts_enabled = this.change.alertsEnabled
+    if (this.change.alertCategories !== undefined) json.alert_categories = this.change.alertCategories
+    if (this.change.importantSenders !== undefined) json.important_senders = this.change.importantSenders
+    if (this.change.importantTopics !== undefined) json.important_topics = this.change.importantTopics
     return json
+  }
+}
+
+export class SenderSuggestionDto {
+  readonly address: string
+  readonly name: string | null
+  readonly emailCount: number
+
+  constructor(address: string, name: string | null, emailCount: number) {
+    this.address = address
+    this.name = name
+    this.emailCount = emailCount
+  }
+
+  static fromJson(json: unknown, path = '$'): SenderSuggestionDto {
+    const r = new JsonReader(json, path)
+    return new SenderSuggestionDto(r.string('address'), r.optionalString('name'), r.number('email_count'))
   }
 }

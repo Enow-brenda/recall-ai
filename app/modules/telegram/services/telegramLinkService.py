@@ -2,18 +2,29 @@ import hashlib
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import ServiceUnavailableError
-from app.modules.telegram.dto.telegramDto import TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto
+from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
+from app.modules.mail.repositories.emailRepository import EmailRepository
+from app.modules.telegram.alertInterests import normalizeSender
+from app.modules.telegram.dto.telegramDto import (
+    SenderSuggestionDto,
+    TelegramConnectDto,
+    TelegramSettingsDto,
+    TelegramStatusDto,
+)
 from app.modules.telegram.models.telegramLink import TelegramLink
 from app.modules.telegram.repositories.telegramLinkRepository import TelegramLinkRepository
 
 LINK_TOKEN_TTL = timedelta(minutes=15)
 LINK_TOKEN_BYTES = 24  # 32 url-safe characters; Telegram allows up to 64
 DEEP_LINK_URL = "https://t.me/{bot}?start={token}"
+SENDER_SUGGESTIONS = 40
+SENDER_ROWS_SCANNED = 400  # From headers vary ("Ana <a@x>", "a@x"); merge them by address
 
 
 class TelegramLinkService:
@@ -66,8 +77,30 @@ class TelegramLinkService:
             link.alerts_enabled = request.alerts_enabled
         if request.alert_categories is not None:
             link.alert_categories = [category.value for category in request.alert_categories]
+        if request.important_senders is not None:
+            link.important_senders = request.important_senders
+        if request.important_topics is not None:
+            link.important_topics = request.important_topics
         self.session.commit()
         return self.status(userId)
+
+    def suggestSenders(self, userId: uuid.UUID) -> list[SenderSuggestionDto]:
+        """The people who write to the user most, for picking important people."""
+        ownAddresses = {account.account_identifier.lower() for account in ConnectedAccountRepository(self.session).listForUser(userId)}
+        merged: dict[str, SenderSuggestionDto] = {}
+        for sender, count in EmailRepository(self.session).countPersonalSenders(userId, SENDER_ROWS_SCANNED):
+            address = normalizeSender(sender)
+            if address is None or address in ownAddresses:
+                continue
+            name = parseaddr(sender)[0].strip() or None
+            known = merged.get(address)
+            if known is None:
+                merged[address] = SenderSuggestionDto(address=address, name=name, email_count=count)
+            else:
+                known.email_count += count
+                known.name = known.name or name
+        ranked = sorted(merged.values(), key=lambda item: (-item.email_count, item.address))
+        return ranked[:SENDER_SUGGESTIONS]
 
     def unlink(self, userId: uuid.UUID) -> None:
         link = self.links.findForUser(userId)
