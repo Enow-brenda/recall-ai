@@ -25,3 +25,12 @@ def testPathsCannotEscapeTheBuildFolder(client):
 
 def testHealth(client):
     assert client.get("/api/health").json()["success"] is True
+
+
+def testInstallableAppFilesAreServedFresh(client):
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200 and manifest.json()["start_url"] == "/chat"
+    assert manifest.headers["cache-control"] == "no-cache"
+    worker = client.get("/sw.js")
+    assert "javascript" in worker.headers["content-type"] and worker.headers["cache-control"] == "no-cache"
+    assert client.get("/icons/icon-512.png").headers["content-type"] == "image/png"

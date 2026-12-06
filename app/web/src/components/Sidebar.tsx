@@ -5,6 +5,7 @@ import type { UserProfileDto } from '../api/dto/userDto'
 import { usePreferences } from '../context/PreferencesContext'
 import type { Strings } from '../i18n/strings'
 import { Icon } from './Icon'
+import { InstallAppButton } from './InstallAppButton'
 import { Logo } from './Logo'
 import { Spinner } from './Controls'
 import { ToggleSwitch } from './ToggleSwitch'
@@ -205,6 +206,7 @@ export function Sidebar({
           <Icon name="help" size={17} className="text-muted" />
           {t.sidebar.help}
         </button>
+        <InstallAppButton variant="sidebar" />
       </div>
 
       <button

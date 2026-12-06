@@ -18,6 +18,17 @@ const en = {
     readOnly: 'Read-only access',
     somethingWrong: 'Something went wrong. Try again.',
   },
+  install: {
+    button: 'Install app',
+    title: 'Install Recall',
+    lede: 'Add Recall to your home screen. It opens in its own window, like any other app.',
+    iosSteps: ['In Safari, tap the Share button.', 'Choose Add to Home Screen.', 'Tap Add.'],
+    otherSteps: [
+      'Open your browser’s menu (⋮ or ⋯).',
+      'Choose Install app, Install Recall or Add to Home screen.',
+      'Confirm. Recall now opens from your apps or home screen.',
+    ],
+  },
   landing: {
     navLabel: 'Main',
     navFeatures: 'Features',
@@ -64,7 +75,7 @@ const en = {
     attachment: 'Attachment',
     ask: 'Ask about your inbox',
     srcTitle: 'One memory, every inbox',
-    srcLede: 'Gmail works today. More inboxes and chat apps are on the way, so you can ask Recall from wherever you are.',
+    srcLede: 'Gmail and Telegram work today: ask Recall from Telegram and get your important mail and daily digest there. More inboxes and chat apps are on the way.',
     live: 'Live',
     secTitle: 'Your memory, locked down',
     secLede: 'Recall only reads. It never sends, deletes or changes anything in your mailbox, and your email is never used to train AI models.',
@@ -377,6 +388,17 @@ const fr: Strings = {
     readOnly: 'Accès en lecture seule',
     somethingWrong: 'Une erreur s’est produite. Réessayez.',
   },
+  install: {
+    button: 'Installer l’app',
+    title: 'Installer Recall',
+    lede: 'Ajoutez Recall à votre écran d’accueil. Il s’ouvre dans sa propre fenêtre, comme une autre app.',
+    iosSteps: ['Dans Safari, touchez le bouton Partager.', 'Choisissez Sur l’écran d’accueil.', 'Touchez Ajouter.'],
+    otherSteps: [
+      'Ouvrez le menu de votre navigateur (⋮ ou ⋯).',
+      'Choisissez Installer l’application, Installer Recall ou Ajouter à l’écran d’accueil.',
+      'Confirmez. Recall s’ouvre maintenant depuis vos apps ou votre écran d’accueil.',
+    ],
+  },
   landing: {
     navLabel: 'Principal',
     navFeatures: 'Fonctionnalités',
@@ -423,7 +445,7 @@ const fr: Strings = {
     attachment: 'Pièce jointe',
     ask: 'Posez une question',
     srcTitle: 'Une mémoire, toutes vos boîtes',
-    srcLede: 'Gmail fonctionne dès aujourd’hui. D’autres boîtes mail et messageries arrivent, pour interroger Recall où que vous soyez.',
+    srcLede: 'Gmail et Telegram fonctionnent dès aujourd’hui : interrogez Recall depuis Telegram et recevez-y vos e-mails importants et votre résumé quotidien. D’autres boîtes mail et messageries arrivent.',
     live: 'Disponible',
     secTitle: 'Votre mémoire, verrouillée',
     secLede: 'Recall ne fait que lire. Il n’envoie, ne supprime et ne modifie rien dans votre boîte, et vos e-mails ne servent jamais à entraîner des modèles d’IA.',
