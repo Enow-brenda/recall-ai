@@ -171,12 +171,12 @@ class TelegramAnswerService:
         self.client = client or TelegramClient()
 
     def answer(self, question: PendingQuestion) -> None:
-        self.client.sendTyping(question.chatId)
-        try:
-            text = self._buildReply(question)
-        except Exception:
-            logger.exception("Telegram answer failed for chat %s", question.chatId)
-            text = ERROR_TEXT
+        with self.client.keepTyping(question.chatId):
+            try:
+                text = self._buildReply(question)
+            except Exception:
+                logger.exception("Telegram answer failed for chat %s", question.chatId)
+                text = ERROR_TEXT
         try:
             self.client.sendMessage(question.chatId, text)
         except TelegramError:
@@ -217,8 +217,7 @@ class TelegramDigestSender:
         self.client = client or TelegramClient()
 
     def send(self, request: PendingDigest) -> None:
-        self.client.sendTyping(request.chatId)
-        with self.database.sessionScope() as session:
+        with self.client.keepTyping(request.chatId), self.database.sessionScope() as session:
             link = TelegramLinkRepository(session).findByChat(request.chatId)
             if link is not None:
                 DailyDigestService(session, self.client).send(link)

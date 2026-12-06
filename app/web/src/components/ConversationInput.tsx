@@ -24,6 +24,10 @@ const RECORDING_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;code
 
 type VoiceState = 'idle' | 'recording' | 'transcribing'
 
+/** The bot's commands, which also work here; typing "/" lists them. */
+export const CHAT_COMMANDS = ['/digest', '/digest on', '/digest off', '/alerts on', '/alerts off', '/help'] as const
+export type ChatCommand = (typeof CHAT_COMMANDS)[number]
+
 const canRecord = () =>
   typeof window !== 'undefined' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
@@ -36,6 +40,8 @@ export function ConversationInput({ onSend, disabled = false, placeholder, footn
   const [dragging, setDragging] = useState(false)
   const [voice, setVoice] = useState<VoiceState>('idle')
   const [elapsed, setElapsed] = useState(0)
+  const [commandIndex, setCommandIndex] = useState(0)
+  const [commandsHidden, setCommandsHidden] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -63,7 +69,38 @@ export function ConversationInput({ onSend, disabled = false, placeholder, footn
     textareaRef.current?.focus()
   }
 
+  const typed = value.trimStart().toLowerCase()
+  const commands =
+    typed.startsWith('/') && !commandsHidden ? CHAT_COMMANDS.filter((command) => command.startsWith(typed) && command !== typed) : []
+  const highlighted = commands[Math.min(commandIndex, commands.length - 1)]
+
+  const pickCommand = (command: ChatCommand) => {
+    setValue(command)
+    setCommandIndex(0)
+    textareaRef.current?.focus()
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (commands.length > 0 && !e.nativeEvent.isComposing) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        setCommandIndex((index) => (Math.min(index, commands.length - 1) + step + commands.length) % commands.length)
+        return
+      }
+      // Enter on a complete command ("/digest") sends it; otherwise it completes the highlighted one.
+      const complete = (CHAT_COMMANDS as readonly string[]).includes(typed.trim())
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !complete)) {
+        e.preventDefault()
+        pickCommand(highlighted)
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setCommandsHidden(true)
+        return
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       submit()
@@ -207,16 +244,49 @@ export function ConversationInput({ onSend, disabled = false, placeholder, footn
           </div>
         )}
 
+        {commands.length > 0 && (
+          <ul
+            id="chat-commands"
+            role="listbox"
+            aria-label={t.chat.commandsLabel}
+            className="absolute right-0 bottom-full left-0 z-20 m-0 mb-2 flex list-none flex-col gap-0.5 rounded-2xl border border-line-strong bg-raised p-1.5 shadow-[0_4px_20px_-8px_var(--shadow)]"
+          >
+            {commands.map((command) => (
+              <li key={command} role="option" aria-selected={command === highlighted}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickCommand(command)}
+                  className={`flex w-full items-baseline gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-surface ${
+                    command === highlighted ? 'bg-surface' : ''
+                  }`}
+                >
+                  <span className="shrink-0 font-mono text-[13.5px] font-medium text-ink">{command}</span>
+                  <span className="min-w-0 truncate text-[13px] text-muted">{t.chat.commands[command]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <label htmlFor="chat-input" className="sr-only">{placeholder}</label>
         <textarea
           id="chat-input"
           ref={textareaRef}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value)
+            setCommandIndex(0)
+            setCommandsHidden(false)
+          }}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           placeholder={voice === 'recording' ? t.chat.listening : placeholder}
           rows={1}
+          role="combobox"
+          aria-expanded={commands.length > 0}
+          aria-controls="chat-commands"
+          aria-autocomplete="list"
           className="max-h-[220px] min-h-[52px] w-full resize-none bg-transparent px-[18px] pt-4 pb-1 text-[15px] leading-relaxed text-ink outline-none placeholder:text-muted"
         />
 
