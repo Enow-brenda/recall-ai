@@ -56,6 +56,11 @@ export class JsonReader {
     return value
   }
 
+  optionalBoolean(key: string, fallback = false): boolean {
+    const value = this.data[key]
+    return value === undefined || value === null ? fallback : this.boolean(key)
+  }
+
   uuid(key: string): string {
     const value = this.string(key)
     if (!UUID_PATTERN.test(value)) throw new ApiContractError(this.at(key), 'a UUID')

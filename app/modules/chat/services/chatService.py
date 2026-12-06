@@ -11,7 +11,9 @@ from app.modules.chat.dto.conversationDto import ConversationDto
 from app.modules.chat.dto.sourceDto import SourceDto, SourceType
 from app.modules.chat.models.chatUpload import ChatUpload
 from app.modules.chat.models.conversation import Conversation
+from app.modules.chat.models.llmUsage import LlmPurpose
 from app.modules.chat.models.message import Message
+from app.modules.chat.repositories.llmUsageRepository import LlmUsageRepository
 from app.modules.chat.services.chatCommandService import ChatCommandService
 from app.modules.chat.services.chatUploadService import ChatUploadService
 from app.modules.chat.services.conversationService import ConversationService
@@ -85,6 +87,7 @@ class ChatService:
         self, user: User, conversation: Conversation, question: Message, accountIds: list[uuid.UUID] | None
     ) -> ChatResponseDto:
         answerText, sources, answered = self._buildAnswer(user, conversation, question, accountIds)
+        LlmUsageRepository(self.session).record(user.id, LlmPurpose.ANSWER, self.llm)
 
         try:
             reply = self.conversations.addAssistantMessage(conversation, answerText, sources)

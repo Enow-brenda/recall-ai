@@ -11,6 +11,7 @@ import { useUI } from '../context/UIContext'
 import { Icon } from '../components/Icon'
 import { ProgressBar } from '../components/ProgressBar'
 import { Segmented, Spinner } from '../components/Controls'
+import { PushSection } from '../components/PushSection'
 import { TelegramSection } from '../components/TelegramSection'
 import { ToggleSwitch } from '../components/ToggleSwitch'
 
@@ -206,6 +207,7 @@ export function Settings() {
         </ul>
       </Section>
 
+      <PushSection />
       <TelegramSection />
 
       <Section title={t.settings.indexed}>

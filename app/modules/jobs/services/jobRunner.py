@@ -8,6 +8,7 @@ from app.modules.jobs.models.job import Job, JobKind, JobStatus
 from app.modules.jobs.repositories.jobRepository import JobRepository
 from app.modules.mail.services.gmailSyncService import GmailSyncService
 from app.modules.mail.services.gmailWatchService import GmailWatchService
+from app.modules.push.services.importantMailPusher import ImportantMailPusher
 from app.modules.telegram.services.importantMailNotifier import ImportantMailNotifier
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,7 @@ class JobRunner:
                 saved = sync.syncAccount(account)
                 logger.info("Synced %d new emails for account %s", saved, account.id)
                 ImportantMailNotifier(session).notify(account, sync.arrivedEmails)
+                ImportantMailPusher(session).notify(account, sync.arrivedEmails)
             elif job.kind == JobKind.RENEW_WATCH:
                 GmailWatchService(session).renewWatch(account)
             else:

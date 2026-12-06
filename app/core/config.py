@@ -87,6 +87,14 @@ class Settings(BaseSettings):
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
 
+    # Comma-separated emails of the people who can open the admin panel.
+    admin_emails: str = ""
+
+    # Web push (optional). Generate the pair with scripts/generateVapidKeys.py.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""  # mailto:you@example.com, told to push services
+
     def isProduction(self) -> bool:
         return self.environment == PRODUCTION_ENVIRONMENT
 
@@ -95,6 +103,13 @@ class Settings(BaseSettings):
 
     def telegramEnabled(self) -> bool:
         return bool(self.telegram_bot_token and self.telegram_bot_username and self.telegram_webhook_secret)
+
+    def isAdminEmail(self, email: str | None) -> bool:
+        admins = {address.strip().lower() for address in self.admin_emails.split(",") if address.strip()}
+        return bool(email) and email.strip().lower() in admins
+
+    def webPushEnabled(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key and self.vapid_subject)
 
     def cookieSecure(self) -> bool:
         return self.auth_cookie_secure if self.auth_cookie_secure is not None else self.isProduction()

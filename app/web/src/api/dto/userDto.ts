@@ -35,8 +35,10 @@ export class UserProfileDto {
   readonly planUsage: number
   readonly lastPlanReset: Date
   readonly createdAt: Date
+  /** Can open the admin panel (the email is in the server's ADMIN_EMAILS). */
+  readonly isAdmin: boolean
 
-  constructor(id: string, name: string | null, primaryEmail: string, profilePictureUrl: string | null, plan: PlanInfoDto, planUsage: number, lastPlanReset: Date, createdAt: Date) {
+  constructor(id: string, name: string | null, primaryEmail: string, profilePictureUrl: string | null, plan: PlanInfoDto, planUsage: number, lastPlanReset: Date, createdAt: Date, isAdmin: boolean) {
     this.id = id
     this.name = name
     this.primaryEmail = primaryEmail
@@ -45,6 +47,7 @@ export class UserProfileDto {
     this.planUsage = planUsage
     this.lastPlanReset = lastPlanReset
     this.createdAt = createdAt
+    this.isAdmin = isAdmin
   }
 
   static fromJson(json: unknown, path = '$'): UserProfileDto {
@@ -58,6 +61,7 @@ export class UserProfileDto {
       r.number('plan_usage'),
       r.date('last_plan_reset'),
       r.date('created_at'),
+      r.optionalBoolean('is_admin'),
     )
   }
 

@@ -61,12 +61,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isSettings = location.pathname.startsWith('/settings')
   const isSubscriptions = location.pathname.startsWith('/subscriptions')
+  const isAdmin = location.pathname.startsWith('/admin')
   const activeConversation = chat.conversations.find((c) => c.id === chat.activeConversationId)
   const title = isSettings
     ? t.shell.settings
     : isSubscriptions
       ? t.shell.subscriptions
-      : (activeConversation?.title ?? t.shell.newChat)
+      : isAdmin
+        ? t.admin.title
+        : (activeConversation?.title ?? t.shell.newChat)
 
   const handleSelectConversation = (id: string) => {
     void chat.selectConversation(id)
@@ -118,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <LanguageSwitch />
         <ThemeToggle />
-        {!isSettings && !isSubscriptions && activeConversation && (
+        {!isSettings && !isSubscriptions && !isAdmin && activeConversation && (
           <button
             type="button"
             onClick={() => openDeleteConfirm(activeConversation)}

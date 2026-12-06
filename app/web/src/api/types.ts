@@ -1,4 +1,5 @@
 import type { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
+import type { AdminStatsDto } from './dto/adminDto'
 import type {
   AttachmentDto,
   ChatMessageDto,
@@ -11,9 +12,11 @@ import type {
   TranscriptionDto,
 } from './dto/chatDto'
 import type { EmailDetailDto } from './dto/emailDto'
+import type { PushStatusDto, PushSubscribeDto, PushUnsubscribeDto } from './dto/pushDto'
 import type { SubscriptionDto, UnsubscribeRequestDto, UnsubscribeResultDto } from './dto/subscriptionDto'
 import type { SupportRequestDto } from './dto/supportDto'
 import type { SenderSuggestionDto, TelegramConnectDto, TelegramSettingsDto, TelegramStatusDto } from './dto/telegramDto'
+import type { AcceptTesterDto, JoinTestTeamDto, TesterRequestDto } from './dto/testerDto'
 import type { DeleteAccountDto, UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 /**
@@ -67,5 +70,21 @@ export interface Api {
   subscriptions: {
     list: () => Promise<SubscriptionDto[]>
     unsubscribe: (request: UnsubscribeRequestDto) => Promise<UnsubscribeResultDto>
+  }
+  push: {
+    status: () => Promise<PushStatusDto>
+    subscribe: (request: PushSubscribeDto) => Promise<PushStatusDto>
+    unsubscribe: (request: PushUnsubscribeDto) => Promise<PushStatusDto>
+  }
+  testers: {
+    /** Public: ask to join the test team. */
+    join: (request: JoinTestTeamDto) => Promise<void>
+  }
+  /** Admins only (ADMIN_EMAILS on the server). */
+  admin: {
+    stats: () => Promise<AdminStatsDto>
+    testers: () => Promise<TesterRequestDto[]>
+    accept: (requestId: string, request: AcceptTesterDto) => Promise<TesterRequestDto>
+    decline: (requestId: string) => Promise<TesterRequestDto>
   }
 }

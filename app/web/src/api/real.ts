@@ -3,6 +3,7 @@ import { API_BASE } from './config'
 import { ApiContractError, readList } from './json'
 import { ApiResponseDto, parseNothing } from './dto/apiResponseDto'
 import { AccountSummaryDto, ConnectProviderDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
+import { AdminStatsDto } from './dto/adminDto'
 import {
   AttachmentDto,
   ChatMessageDto,
@@ -12,8 +13,10 @@ import {
   TranscriptionDto,
 } from './dto/chatDto'
 import { EmailDetailDto } from './dto/emailDto'
+import { PushStatusDto } from './dto/pushDto'
 import { SubscriptionDto, UnsubscribeResultDto } from './dto/subscriptionDto'
 import { SenderSuggestionDto, TelegramConnectDto, TelegramStatusDto } from './dto/telegramDto'
+import { TesterRequestDto } from './dto/testerDto'
 import { UsageStatsDto, UserProfileDto } from './dto/userDto'
 
 const NETWORK_ERROR_STATUS = 0
@@ -137,5 +140,21 @@ export const realApi: Api = {
     list: () => request('GET', '/subscriptions', listOf(SubscriptionDto.fromJson)),
     unsubscribe: (unsubscribeRequest) =>
       request('POST', '/subscriptions/unsubscribe', UnsubscribeResultDto.fromJson, unsubscribeRequest),
+  },
+  push: {
+    status: () => request('GET', '/push', PushStatusDto.fromJson),
+    subscribe: (subscribeRequest) => request('POST', '/push/subscriptions', PushStatusDto.fromJson, subscribeRequest),
+    unsubscribe: (unsubscribeRequest) =>
+      request('POST', '/push/subscriptions/remove', PushStatusDto.fromJson, unsubscribeRequest),
+  },
+  testers: {
+    join: (joinRequest) => requestNothing('POST', '/testers', joinRequest),
+  },
+  admin: {
+    stats: () => request('GET', '/admin/stats', AdminStatsDto.fromJson),
+    testers: () => request('GET', '/admin/testers', listOf(TesterRequestDto.fromJson)),
+    accept: (requestId, acceptRequest) =>
+      request('POST', `/admin/testers/${encodeURIComponent(requestId)}/accept`, TesterRequestDto.fromJson, acceptRequest),
+    decline: (requestId) => request('POST', `/admin/testers/${encodeURIComponent(requestId)}/decline`, TesterRequestDto.fromJson),
   },
 }
