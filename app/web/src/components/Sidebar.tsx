@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { AccountSummaryDto } from '../api/dto/accountDto'
 import type { ConversationDto } from '../api/dto/chatDto'
 import type { UserProfileDto } from '../api/dto/userDto'
@@ -57,6 +58,8 @@ export function Sidebar({
 }: SidebarProps) {
   const { t } = usePreferences()
   const [query, setQuery] = useState('')
+  const navigate = useNavigate()
+  const adminActive = useLocation().pathname === '/admin'
 
   const filtered = conversations.filter((c) => c.title.toLowerCase().includes(query.toLowerCase()))
   const groups = groupByDay(filtered, t)
@@ -111,7 +114,7 @@ export function Sidebar({
           <div key={group.label} className="mb-2 flex flex-col gap-0.5">
             <span className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">{group.label}</span>
             {group.items.map((c) => {
-              const active = activeConversationId === c.id && !settingsActive && !subscriptionsActive
+              const active = activeConversationId === c.id && !settingsActive && !subscriptionsActive && !adminActive
               return (
                 <div
                   key={c.id}
@@ -206,6 +209,22 @@ export function Sidebar({
           <Icon name="help" size={17} className="text-muted" />
           {t.sidebar.help}
         </button>
+        {user?.isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              navigate('/admin')
+              onClose()
+            }}
+            aria-current={adminActive ? 'page' : undefined}
+            className={`flex items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-[13.5px] text-ink transition-colors hover:bg-raised ${
+              adminActive ? 'bg-raised' : ''
+            }`}
+          >
+            <Icon name="admin_panel_settings" size={17} className="text-muted" />
+            {t.sidebar.admin}
+          </button>
+        )}
         <InstallAppButton variant="sidebar" />
       </div>
 

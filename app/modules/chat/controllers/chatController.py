@@ -7,6 +7,8 @@ from app.core.dto.apiResponseDto import ApiResponseDto
 from app.core.exceptions import ServiceUnavailableError
 from app.modules.chat.dto.chatMessageDto import ChatRequestDto, DeletedMessagesDto, EditMessageDto
 from app.modules.chat.dto.chatUploadDto import ChatUploadDto, TranscriptionDto
+from app.modules.chat.models.llmUsage import LlmPurpose
+from app.modules.chat.repositories.llmUsageRepository import LlmUsageRepository
 from app.modules.chat.services.chatService import ChatService
 from app.modules.chat.services.chatUploadService import ChatUploadService
 from app.modules.chat.services.conversationService import ConversationService
@@ -60,10 +62,13 @@ class ChatController:
     def transcribe(self, user: User, contentType: str | None, data: bytes) -> ApiResponseDto:
         mimeType = ChatUploadService.checkAudio(contentType, data)
         transcriptionRateLimiter.check(str(user.id))
+        llm = LlmService()
         try:
-            text = LlmService().transcribe(data, mimeType)
+            text = llm.transcribe(data, mimeType)
         except LlmQuotaLimitedError:
             raise ServiceUnavailableError("Voice input has reached its daily limit. Type your message instead.") from None
         except Exception:
             raise ServiceUnavailableError("Couldn't understand the recording. Please try again.") from None
+        LlmUsageRepository(self.session).record(user.id, LlmPurpose.TRANSCRIBE, llm)
+        self.session.commit()
         return ApiResponseDto.ok(TranscriptionDto(text=text))

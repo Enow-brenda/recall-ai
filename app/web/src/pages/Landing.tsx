@@ -15,6 +15,7 @@ import { FeatureLetters } from '../components/landing/FeatureLetters'
 import { PhoneSteps } from '../components/landing/PhoneSteps'
 import { PAGE_CONTAINER } from '../layout/pageContainer'
 import { SiteFooter } from '../components/landing/SiteFooter'
+import { TestTeamSection } from '../components/landing/TestTeamSection'
 
 // Live sources first.
 const SOURCES = ['Gmail', 'Telegram', 'Outlook', 'WhatsApp', 'IMAP']
@@ -80,6 +81,7 @@ export function Landing() {
             <a href="#how" className="text-muted no-underline hover:text-ink">{t.landing.navHow}</a>
             <a href="#security" className="text-muted no-underline hover:text-ink">{t.landing.navSecurity}</a>
             <a href="#pricing" className="text-muted no-underline hover:text-ink">{t.landing.navPricing}</a>
+            <a href="#testers" className="text-muted no-underline hover:text-ink">{t.testers.nav}</a>
           </nav>
           <div className="flex items-center gap-2.5 max-md:ml-auto">
             <LanguageSwitch />
@@ -240,6 +242,8 @@ export function Landing() {
           </div>
         </div>
       </section>
+
+      <TestTeamSection />
 
       <section id="contact" className="border-t border-line">
         <div className={`${container} grid grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] gap-12 py-24`}>

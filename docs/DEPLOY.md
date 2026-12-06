@@ -217,3 +217,30 @@ uploads it.
 Open http://localhost:8000 — FastAPI serves both the app and the API, exactly
 like production. For Google sign-in locally, add
 `http://localhost:8000/api/auth/callback` as a redirect URI on the OAuth client.
+
+## 9. Admin panel and push notifications (optional)
+
+**Admin panel.** List the admins in `/srv/recall/app/.env`, then restart:
+
+```
+ADMIN_EMAILS=you@example.com,teammate@example.com
+```
+
+Those users see **Admin** in the sidebar (`/admin`): users, questions per day,
+AI tokens (counts only, never message content) and the test-team requests
+sent from the landing page. Accepting a request emails the person through the
+SMTP settings used by the contact form. While the Google OAuth app is in
+testing mode, also add their address under **Test users** on the OAuth consent
+screen in Google Cloud Console, or Google will not let them sign in.
+
+**Push notifications.** Generate a key pair once and add it to `.env`:
+
+```bash
+uv run python scripts/generateVapidKeys.py   # prints VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+sudo systemctl restart recall recall-worker
+```
+
+Set `VAPID_SUBJECT` to a `mailto:` address you read. Keep the keys: changing
+them silently stops every device that already subscribed. Each user then turns
+on **Settings → Notifications** on each browser or installed app. On iPhone and
+iPad, push only works from the installed app (iOS 16.4+).

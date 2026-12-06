@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import Database
 from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
+from app.modules.chat.models.llmUsage import LlmPurpose
+from app.modules.chat.repositories.llmUsageRepository import LlmUsageRepository
 from app.modules.chat.services.llmService import LlmService, LlmSource
 from app.modules.mail.models.email import Email
 from app.modules.mail.repositories.emailRepository import EmailRepository
@@ -139,6 +141,7 @@ class DailyDigestService:
         personal = [email for email in emails if emailMatches(email, AlertCategory.PERSONAL)]
         digest.accounts = self.accountCounts(userId, emails)
         digest.summary = self.summarize(digest.important or personal)
+        LlmUsageRepository(self.session).record(userId, LlmPurpose.DIGEST, self.llm)
         digest.bulk = self.bulkCounts(emails)
         return digest
 

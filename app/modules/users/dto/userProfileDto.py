@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.core.config import settings
 from app.modules.users.models.plan import Plan
 from app.modules.users.models.user import User
 
@@ -32,6 +33,7 @@ class UserProfileDto(BaseModel):
     plan_usage: int
     last_plan_reset: datetime
     created_at: datetime
+    is_admin: bool = False
 
     @classmethod
     def fromModel(cls, user: User) -> "UserProfileDto":
@@ -44,4 +46,5 @@ class UserProfileDto(BaseModel):
             plan_usage=user.plan_usage,
             last_plan_reset=user.last_plan_reset,
             created_at=user.created_at,
+            is_admin=settings.isAdminEmail(user.primary_email),
         )

@@ -8,14 +8,17 @@ from app.core.exceptionHandlers import registerExceptionHandlers
 from app.core.webServer import WebServer
 from app.core.logging import setupLogging
 from app.modules.accounts.routes.accountsRoutes import accountsRouter
+from app.modules.admin.routes.adminRoutes import adminRouter
 from app.modules.auth.routes.authRoutes import authRouter
 from app.modules.chat.routes.chatRoutes import chatRouter
 from app.modules.chat.routes.conversationRoutes import conversationsRouter
 from app.modules.mail.routes.emailRoutes import emailsRouter
 from app.modules.mail.routes.gmailPushRoutes import gmailPushRouter
 from app.modules.mail.routes.subscriptionRoutes import subscriptionsRouter
+from app.modules.push.routes.pushRoutes import pushRouter
 from app.modules.support.routes.supportRoutes import supportRouter
 from app.modules.telegram.routes.telegramRoutes import telegramRouter
+from app.modules.testers.routes.testerRoutes import testersRouter
 from app.modules.users.routes.userRoutes import usersRouter
 
 TAGS_METADATA = [
@@ -28,6 +31,9 @@ TAGS_METADATA = [
     {"name": "Mail", "description": "Read a stored email; Gmail push notifications (called by Google Pub/Sub)"},
     {"name": "Subscriptions", "description": "Mailing lists in the inbox and one-click unsubscribe"},
     {"name": "Telegram", "description": "Link a Telegram chat: ask questions there and get important-mail alerts"},
+    {"name": "Push notifications", "description": "Web push on the user's browsers and installed apps"},
+    {"name": "Test team", "description": "Ask to join the test team (public)"},
+    {"name": "Admin", "description": "Usage counts and test-team requests; admins (ADMIN_EMAILS) only"},
 ]
 
 MODULE_ROUTERS = [
@@ -41,6 +47,9 @@ MODULE_ROUTERS = [
     subscriptionsRouter,
     emailsRouter,
     telegramRouter,
+    pushRouter,
+    testersRouter,
+    adminRouter,
 ]
 
 

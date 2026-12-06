@@ -91,6 +91,10 @@ DIGEST_MAX_POINTS = 5
 class LlmService:
     _availableModels: list[str] | None = None
 
+    def __init__(self):
+        # Tokens the providers reported for this service's calls; see LlmUsageRepository.record.
+        self.tokensUsed = 0
+
     def rewriteQuery(self, history: Sequence[Message], followUp: str) -> str:
         """Turn a follow-up into a standalone search query. Unchanged when there is no history."""
         question = (followUp or "").strip()
@@ -256,8 +260,10 @@ class LlmService:
                 raise LlmQuotaLimitedError(f"OpenRouter {response.status_code}: {detail}")
             raise LlmGenerationFailedError(f"OpenRouter {response.status_code}: {detail}")
         try:
-            return response.json()["choices"][0]["message"]["content"] or ""
-        except (KeyError, IndexError, TypeError):
+            body = response.json()
+            self.tokensUsed += int((body.get("usage") or {}).get("total_tokens") or 0)
+            return body["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
             return ""
 
     def _geminiGenerate(self, prompt: _Prompt, temperature: float) -> str:
@@ -269,6 +275,8 @@ class LlmService:
                 response = GeminiClient.get().models.generate_content(
                     model=model, contents=contents, config={"temperature": temperature}
                 )
+                usage = getattr(response, "usage_metadata", None)
+                self.tokensUsed += int(getattr(usage, "total_token_count", 0) or 0)
                 return getattr(response, "text", "") or ""
             except Exception as exc:
                 lastError = exc

@@ -1,14 +1,18 @@
 import type { Api } from '../types'
 import { readList } from '../json'
 import { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from '../dto/accountDto'
+import { AdminStatsDto } from '../dto/adminDto'
 import { AttachmentDto, ChatMessageDto, ChatResponseDto, ConversationDto, DeletedMessagesDto, TranscriptionDto } from '../dto/chatDto'
 import { EmailDetailDto } from '../dto/emailDto'
+import { PushStatusDto } from '../dto/pushDto'
 import { SubscriptionDto, UnsubscribeResultDto } from '../dto/subscriptionDto'
 import { SenderSuggestionDto, TelegramConnectDto, TelegramStatusDto } from '../dto/telegramDto'
+import { TesterRequestDto } from '../dto/testerDto'
 import { DELETE_CONFIRMATION, UsageStatsDto, UserProfileDto } from '../dto/userDto'
 import type { Attachment, ChatMessage, Conversation } from './wireTypes'
 import {
   MOCK_ACCOUNTS,
+  MOCK_ADMIN_STATS,
   MOCK_ASSISTANT_REPLIES,
   MOCK_CONVERSATIONS,
   MOCK_MESSAGES,
@@ -17,6 +21,7 @@ import {
   MOCK_STATS,
   MOCK_SUBSCRIPTIONS,
   MOCK_TELEGRAM,
+  MOCK_TESTER_REQUESTS,
   MOCK_USER,
 } from './data'
 
@@ -295,6 +300,53 @@ export const mockApi: Api = {
       const outcome = { one_click: 'unsubscribed', link: 'open_link', mailto: 'open_mailto', none: 'unsubscribed' }[subscription.option]
       const url = { one_click: null, link: 'https://example.com/unsubscribe', mailto: 'mailto:leave@example.com', none: null }[subscription.option]
       return UnsubscribeResultDto.fromJson({ outcome, url, subscription })
+    },
+  },
+  push: {
+    async status() {
+      await delay(200)
+      // Sample data has no server keys: the switch explains push is not set up.
+      return PushStatusDto.fromJson({ available: false, public_key: null, devices: 0 })
+    },
+    async subscribe() {
+      throw new Error('Push notifications are not set up in sample-data mode')
+    },
+    async unsubscribe() {
+      return PushStatusDto.fromJson({ available: false, public_key: null, devices: 0 })
+    },
+  },
+  testers: {
+    async join(request) {
+      await delay(500)
+      const json = request.toJson() as { name: string; email: string; motivation: string | null }
+      MOCK_TESTER_REQUESTS.unshift({ id: newId(), ...json, status: 'pending', created_at: nowIso(), decided_at: null, notified_at: null })
+    },
+  },
+  admin: {
+    async stats() {
+      await delay(300)
+      return AdminStatsDto.fromJson({
+        ...MOCK_ADMIN_STATS,
+        pending_tester_requests: MOCK_TESTER_REQUESTS.filter((item) => item.status === 'pending').length,
+      })
+    },
+    async testers() {
+      await delay(300)
+      return readList(MOCK_TESTER_REQUESTS, TesterRequestDto.fromJson)
+    },
+    async accept(requestId) {
+      await delay(600)
+      const item = MOCK_TESTER_REQUESTS.find((entry) => entry.id === requestId)
+      if (!item) throw new Error('Join request not found')
+      Object.assign(item, { status: 'accepted', decided_at: nowIso(), notified_at: nowIso() })
+      return TesterRequestDto.fromJson(item)
+    },
+    async decline(requestId) {
+      await delay(400)
+      const item = MOCK_TESTER_REQUESTS.find((entry) => entry.id === requestId)
+      if (!item) throw new Error('Join request not found')
+      Object.assign(item, { status: 'declined', decided_at: nowIso() })
+      return TesterRequestDto.fromJson(item)
     },
   },
 }

@@ -11,6 +11,7 @@ import { Settings } from './pages/Settings'
 import { Subscriptions } from './pages/Subscriptions'
 import { AuthCallback } from './pages/AuthCallback'
 import { Legal } from './pages/Legal'
+import { Admin } from './pages/Admin'
 
 function AppRoutes() {
   return (
@@ -39,6 +40,7 @@ function ProtectedApp() {
             <Route path="/chat/:conversationId" element={<Chat />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/subscriptions" element={<Subscriptions />} />
+            <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>
         </AppShell>

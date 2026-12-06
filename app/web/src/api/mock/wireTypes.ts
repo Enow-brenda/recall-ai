@@ -42,6 +42,7 @@ export interface UserProfile {
   plan_usage: number
   last_plan_reset: ISOString
   created_at: ISOString
+  is_admin?: boolean
 }
 
 export interface UsageStats {
@@ -163,4 +164,30 @@ export interface Subscription {
   last_sent_at: ISOString
   option: 'one_click' | 'link' | 'mailto' | 'none'
   unsubscribed_at: ISOString | null
+}
+
+/* ------------------------------------------------------------------ */
+/* Test team and admin                                                 */
+/* ------------------------------------------------------------------ */
+
+export interface TesterRequest {
+  id: UUID
+  name: string
+  email: string
+  motivation: string | null
+  status: 'pending' | 'accepted' | 'declined'
+  created_at: ISOString
+  decided_at: ISOString | null
+  notified_at: ISOString | null
+}
+
+export interface AdminStats {
+  total_users: number
+  new_users_today: number
+  active_users_today: number
+  messages_today: number
+  tokens_today: number
+  tokens_total: number
+  pending_tester_requests: number
+  days: { day: string; messages: number; tokens: number }[]
 }

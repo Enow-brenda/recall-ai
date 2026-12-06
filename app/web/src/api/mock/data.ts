@@ -6,6 +6,8 @@ import type {
   Source,
   Subscription,
   TelegramStatus,
+  TesterRequest,
+  AdminStats,
   UsageStats,
   UserProfile,
 } from './wireTypes'
@@ -24,6 +26,7 @@ export const MOCK_USER: UserProfile = {
   plan_usage: 12,
   last_plan_reset: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
   created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 40).toISOString(),
+  is_admin: true,
 }
 
 export const MOCK_STATS: UsageStats = {
@@ -255,3 +258,25 @@ export const MOCK_SENDERS = [
   { address: 'coach@cityrunners.org', name: 'Coach Daniel', email_count: 9 },
   { address: 'mum@gmail.com', name: 'Mum', email_count: 8 },
 ]
+
+const hoursAgo = (hours: number) => new Date(Date.now() - 1000 * 60 * 60 * hours).toISOString()
+
+export const MOCK_TESTER_REQUESTS: TesterRequest[] = [
+  { id: 'tr_1', name: 'Ana Ngono', email: 'ana.ngono@example.com', motivation: 'I lose invoices in my inbox every month.', status: 'pending', created_at: hoursAgo(3), decided_at: null, notified_at: null },
+  { id: 'tr_2', name: 'Paul Mbah', email: 'paul@example.com', motivation: null, status: 'pending', created_at: hoursAgo(20), decided_at: null, notified_at: null },
+  { id: 'tr_3', name: 'Sarah Tabi', email: 'sarah.tabi@example.com', motivation: 'Student, lots of school mail.', status: 'accepted', created_at: hoursAgo(50), decided_at: hoursAgo(40), notified_at: hoursAgo(40) },
+]
+
+const dayOffset = (offset: number) => new Date(Date.now() - 1000 * 60 * 60 * 24 * offset).toISOString().slice(0, 10)
+const SAMPLE_MESSAGES = [12, 18, 9, 22, 30, 27, 15, 19, 33, 41, 38, 29, 45, 23]
+
+export const MOCK_ADMIN_STATS: AdminStats = {
+  total_users: 42,
+  new_users_today: 3,
+  active_users_today: 11,
+  messages_today: 23,
+  tokens_today: 41800,
+  tokens_total: 1250400,
+  pending_tester_requests: 2,
+  days: SAMPLE_MESSAGES.map((messages, index) => ({ day: dayOffset(13 - index), messages, tokens: messages * 1800 })),
+}

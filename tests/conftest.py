@@ -32,7 +32,7 @@ from app.modules.users.repositories.planRepository import PlanRepository  # noqa
 from scripts.seedProviders import seedPlans, seedProviders  # noqa: E402
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-USER_DATA_TABLES = ["telegram_links", "unsubscribes", "jobs", "chat_uploads", "messages", "conversations", "links", "attachments", "emails", "connected_accounts", "users"]
+USER_DATA_TABLES = ["tester_requests", "push_subscriptions", "llm_usage", "telegram_links", "unsubscribes", "jobs", "chat_uploads", "messages", "conversations", "links", "attachments", "emails", "connected_accounts", "users"]
 
 
 def recreateDatabase(url: str) -> None:
