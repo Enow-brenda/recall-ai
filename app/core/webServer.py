@@ -11,8 +11,10 @@ from app.core.exceptionHandlers import failureResponse
 logger = logging.getLogger(__name__)
 
 INDEX_FILE = "index.html"
-# index.html names the current hashed bundles, so browsers must re-check it after every build.
+# index.html names the current hashed bundles, and a stale service worker or manifest
+# would keep an installed app on an old build: browsers must re-check them after every build.
 NO_CACHE_HEADERS = {"Cache-Control": "no-cache"}
+NO_CACHE_FILES = {INDEX_FILE, "sw.js", "manifest.webmanifest"}
 ASSETS_DIR = "assets"
 NOT_FOUND_STATUS = 404
 
@@ -46,7 +48,7 @@ class WebServer:
             if path == API_PREFIX.strip("/") or path.startswith(f"{API_PREFIX.strip('/')}/"):
                 return failureResponse(NOT_FOUND_STATUS, "Not Found")
             file = self.resolve(path)
-            headers = NO_CACHE_HEADERS if file.name == INDEX_FILE else None
+            headers = NO_CACHE_HEADERS if file.name in NO_CACHE_FILES else None
             return FileResponse(file, headers=headers)
 
     def resolve(self, path: str) -> Path:

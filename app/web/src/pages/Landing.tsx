@@ -7,6 +7,7 @@ import { SupportRequestDto } from '../api/dto/supportDto'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { Icon } from '../components/Icon'
+import { InstallAppButton } from '../components/InstallAppButton'
 import { Logo } from '../components/Logo'
 import { LanguageSwitch, Spinner, ThemeToggle } from '../components/Controls'
 import { HeroEnvelope } from '../components/landing/HeroEnvelope'
@@ -15,7 +16,9 @@ import { PhoneSteps } from '../components/landing/PhoneSteps'
 import { PAGE_CONTAINER } from '../layout/pageContainer'
 import { SiteFooter } from '../components/landing/SiteFooter'
 
-const SOURCES = ['Gmail', 'Outlook', 'Telegram', 'WhatsApp', 'IMAP']
+// Live sources first.
+const SOURCES = ['Gmail', 'Telegram', 'Outlook', 'WhatsApp', 'IMAP']
+const LIVE_SOURCES = new Set(['Gmail', 'Telegram'])
 
 const sectionTitle = 'm-0 font-display text-[clamp(48px,6vw,84px)] leading-[0.9] font-normal'
 const container = PAGE_CONTAINER
@@ -81,6 +84,9 @@ export function Landing() {
           <div className="flex items-center gap-2.5 max-md:ml-auto">
             <LanguageSwitch />
             <ThemeToggle />
+            <span className="max-sm:hidden">
+              <InstallAppButton variant="nav" />
+            </span>
             <button
               type="button"
               onClick={goToApp}
@@ -119,6 +125,7 @@ export function Landing() {
             >
               {t.landing.ctaSecondary}
             </a>
+            <InstallAppButton variant="hero" />
           </div>
           <div className="flex flex-wrap gap-5 text-[13px] text-muted">
             <span className="flex items-center gap-1.5"><Icon name="lock" size={15} />{t.common.readOnly}</span>
@@ -147,21 +154,24 @@ export function Landing() {
           <p className="m-0 max-w-[420px] text-[15px] leading-relaxed text-sub">{t.landing.srcLede}</p>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-          {SOURCES.map((name, i) => (
-            <div
-              key={name}
-              className={`flex flex-col gap-3.5 rounded-2xl border border-line p-[18px] ${i === 0 ? 'bg-raised' : 'bg-surface'}`}
-            >
-              <span className="text-[16px] font-semibold">{name}</span>
-              <span
-                className={`self-start rounded-full px-[9px] py-[3px] text-[12px] font-medium ${
-                  i === 0 ? 'bg-ok-soft text-ok' : 'text-muted'
-                }`}
+          {SOURCES.map((name) => {
+            const live = LIVE_SOURCES.has(name)
+            return (
+              <div
+                key={name}
+                className={`flex flex-col gap-3.5 rounded-2xl border border-line p-[18px] ${live ? 'bg-raised' : 'bg-surface'}`}
               >
-                {i === 0 ? t.landing.live : t.common.comingSoon}
-              </span>
-            </div>
-          ))}
+                <span className="text-[16px] font-semibold">{name}</span>
+                <span
+                  className={`self-start rounded-full px-[9px] py-[3px] text-[12px] font-medium ${
+                    live ? 'bg-ok-soft text-ok' : 'text-muted'
+                  }`}
+                >
+                  {live ? t.landing.live : t.common.comingSoon}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </section>
 
