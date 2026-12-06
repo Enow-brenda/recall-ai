@@ -453,43 +453,51 @@ function SourceCard({ index, source }: { index: number; source: SourceDto }) {
   const canRead = panel !== null && source.type !== 'link'
   const isOpen = canRead && panel.openSource?.refId === source.refId
 
+  const toggle = () => (isOpen ? panel?.close() : panel?.open(source))
+
   return (
+    // The whole card opens the email beside the chat; the <> button does the same for keyboards.
     <div
-      className={`flex min-w-0 flex-col gap-1 rounded-[14px] border bg-raised px-4 py-3.5 ${isOpen ? 'border-accent' : 'border-line'}`}
+      onClick={canRead ? toggle : undefined}
+      className={`flex min-w-0 flex-col gap-1 rounded-[14px] border bg-raised px-4 py-3.5 transition-colors ${
+        isOpen ? 'border-accent' : 'border-line'
+      } ${canRead ? `cursor-pointer hover:bg-surface ${isOpen ? '' : 'hover:border-line-strong'}` : ''}`}
       title={source.snippet}
     >
       <span className="flex items-center gap-2 text-[12px] text-muted">
         <span className="font-mono text-accent-text">{index + 1}</span>
         {kind}
+        {canRead && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              toggle()
+            }}
+            title={t.chat.readHereHint}
+            aria-label={t.chat.readHere}
+            aria-pressed={isOpen}
+            className={`-my-1 -mr-1.5 ml-auto flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-line hover:text-ink ${
+              isOpen ? 'text-accent-text' : 'text-muted'
+            }`}
+          >
+            <Icon name="code" size={17} />
+          </button>
+        )}
       </span>
       <span className="truncate text-[14px] font-semibold">{title}</span>
       {meta && <span className="truncate text-[13px] text-muted">{meta}</span>}
-      {(canRead || source.url) && (
-        <span className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1">
-          {canRead && (
-            <button
-              type="button"
-              onClick={() => (isOpen ? panel.close() : panel.open(source))}
-              title={t.chat.readHereHint}
-              aria-pressed={isOpen}
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-text"
-            >
-              <Icon name="right_panel_open" size={14} />
-              {t.chat.readHere}
-            </button>
-          )}
-          {source.url && (
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[13px] font-medium text-accent-text"
-            >
-              {source.type === 'link' ? t.chat.openLink : t.chat.open}
-              <Icon name="open_in_new" size={13} />
-            </a>
-          )}
-        </span>
+      {source.url && (
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          className="mt-1.5 inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent-text"
+        >
+          {source.type === 'link' ? t.chat.openLink : t.chat.open}
+          <Icon name="open_in_new" size={13} />
+        </a>
       )}
     </div>
   )
