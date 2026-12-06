@@ -17,6 +17,7 @@ Recall is not an inbox replacement. It's a lightweight, chat-first search layer 
 - **Usage gating & storage stats** — daily query quota per plan (free/pro) resetting at UTC, plus live counts of emails/attachments/links on the Settings page
 - **Smart weak-match handling** — greetings and queries with no relevant matches get honest responses instead of fabricated cited sources (tunable `SEARCH_MIN_SIMILARITY`)
 - **Telegram** — link a Telegram chat from Settings; ask Recall questions there (same search, quota and history as the web chat) and get a message when new mail arrives in the categories you choose (Important, Primary, Updates, Social, Promotions, Forums, Newsletters), from people you mark as important, or about your topics (Tech, Events, Football, School, or your own words)
+- **Daily digest** — once a day, at the hour you pick in your own time zone, the bot sends a summary of the last 24 hours: an AI note on what needs you, your important mail with links, and how much was newsletters or promotions; `/digest` sends one right away
 - **One-click unsubscribe** — the *Mailing lists* page groups newsletter senders by inbox; Recall unsubscribes for you when the sender supports RFC 8058 one-click, and otherwise opens the sender's unsubscribe page or email
 - **Contact form** — `POST /support` delivers the message to your inbox via Gmail SMTP (rate-limited)
 - **Sample-data mode** — the web module can run on built-in sample data for UI work, no database or Google account needed
@@ -62,7 +63,7 @@ recall-ai/
 │   │   ├── mail/               # Email, Attachment, Link, Unsubscribe; Gmail sync, embeddings,
 │   │   │                       # text extraction, mailing lists and one-click unsubscribe
 │   │   ├── chat/               # Conversation, Message; search, LLM, answers with sources
-│   │   ├── telegram/           # TelegramLink; bot webhook, linking, important-mail alerts
+│   │   ├── telegram/           # TelegramLink; bot webhook, linking, important-mail alerts, daily digest
 │   │   └── support/            # contact form (SMTP, rate limit)
 │   │       (each: models/ dto/ repositories/ services/ controllers/ routes/ as needed)
 │   └── web/                    # the web module (React + Vite), built to app/web/dist
@@ -144,7 +145,7 @@ All endpoints live under `/api`.
 | `/api/users` | GET `/me`, GET `/me/stats`, DELETE `/me` | Profile, usage and storage stats, account deletion |
 | `/api/support` | POST | Rate-limited contact form → email |
 | `/api/subscriptions` | GET `""`, POST `/unsubscribe` | Mailing-list senders; one-click unsubscribe or the link to finish |
-| `/api/telegram` | GET, PATCH, DELETE `""`, POST `/connect`, POST `/webhook` | Telegram link status, alerts switch, one-time link; the webhook is called by Telegram |
+| `/api/telegram` | GET, PATCH, DELETE `""`, POST `/connect`, POST `/webhook` | Telegram link status, alerts and daily-digest settings, one-time link; the webhook is called by Telegram |
 
 ## Deployment
 
@@ -161,6 +162,8 @@ Updates are `./deploy/deploy.sh dev`.
 - [x] Single service — one FastAPI project serving the API and the web module (`app/web`); typed DTOs on both sides; uv; VPS deploy files
 - [x] Worker — Postgres job queue and worker process, full-history and incremental Gmail sync, real-time Gmail push, test suite
 - [x] Telegram and unsubscribe — Telegram bot (questions + important-mail alerts), mailing-lists page with one-click unsubscribe
+- [x] Daily digest — a once-a-day Telegram summary at the user's hour and time zone, with an AI note, important mail and bulk-mail counts; `/digest` command
+- [ ] Next — reply drafting, then WhatsApp
 
 ## License
 

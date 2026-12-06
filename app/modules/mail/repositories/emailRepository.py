@@ -1,6 +1,7 @@
 import logging
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,7 @@ from app.modules.mail.models.email import Email
 logger = logging.getLogger(__name__)
 
 LOOKUP_CHUNK_SIZE = 500  # ids per IN (...) query
+INBOX_LABEL = "INBOX"
 
 
 class EmailRepository:
@@ -76,3 +78,13 @@ class EmailRepository:
             .limit(limit)
         )
         return [(sender, total) for sender, total in self.session.execute(query)]
+
+    def listInboxSince(self, userId: uuid.UUID, since: datetime, limit: int) -> list[Email]:
+        """Inbox mail sent after `since`, newest first."""
+        query = (
+            select(Email)
+            .where(Email.user_id == userId, Email.sent_at >= since, Email.label_ids.contains([INBOX_LABEL]))
+            .order_by(Email.sent_at.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(query))

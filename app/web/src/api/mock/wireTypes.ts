@@ -147,6 +147,9 @@ export interface TelegramStatus {
   alert_categories: string[]
   important_senders: string[]
   important_topics: string[]
+  digest_enabled: boolean
+  digest_hour: number
+  time_zone: string
   bot_username: string | null
 }
 

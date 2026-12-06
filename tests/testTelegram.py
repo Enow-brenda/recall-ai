@@ -104,6 +104,9 @@ def testOpeningTheDeepLinkLinksTheChat(client, telegram):
         "alert_categories": ["important"],
         "important_senders": [],
         "important_topics": [],
+        "digest_enabled": False,
+        "digest_hour": 8,
+        "time_zone": "UTC",
         "bot_username": "RecallTestBot",
     }
     assert "Recall is connected" in sentTexts(telegram)[-1]

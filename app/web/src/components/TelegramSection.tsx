@@ -10,14 +10,24 @@ import { ToggleSwitch } from './ToggleSwitch'
 
 const POLL_INTERVAL_MS = 3000
 const MS_PER_SECOND = 1000
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
-/** Settings section: link a Telegram chat, switch important-mail alerts, disconnect. */
+/** The browser's IANA time zone, so the digest arrives at the user's own hour. */
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Settings section: link a Telegram chat, switch important-mail alerts and the daily digest, disconnect. */
 export function TelegramSection() {
   const { t } = usePreferences()
   const [status, setStatus] = useState<TelegramStatusDto | null>(null)
   const [pending, setPending] = useState<TelegramConnectDto | null>(null)
   const [expired, setExpired] = useState(false)
-  const [busy, setBusy] = useState<'connect' | 'alerts' | 'categories' | 'disconnect' | null>(null)
+  const [busy, setBusy] = useState<'connect' | 'alerts' | 'categories' | 'digest' | 'disconnect' | null>(null)
   const [error, setError] = useState(false)
   const pollTimer = useRef<number | null>(null)
 
@@ -115,6 +125,19 @@ export function TelegramSection() {
     }
   }
 
+  /** Every digest change also sends the browser's time zone, so the hour means the user's own. */
+  const saveDigest = async (change: TelegramSettingsChange) => {
+    setBusy('digest')
+    setError(false)
+    try {
+      setStatus(await api.telegram.update(new TelegramSettingsDto({ ...change, timeZone: browserTimeZone() })))
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const disconnect = async () => {
     setBusy('disconnect')
     setError(false)
@@ -202,6 +225,41 @@ export function TelegramSection() {
             </fieldset>
           )}
           {status.alertsEnabled && <AlertInterests status={status} disabled={busy !== null} onSave={saveInterests} />}
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex max-w-[520px] flex-col gap-0.5">
+                <span className="text-[14.5px] font-medium">{t.settings.telegramDigest}</span>
+                <span className="text-[13px] text-muted">{t.settings.telegramDigestHint}</span>
+              </div>
+              <ToggleSwitch
+                checked={status.digestEnabled}
+                busy={busy === 'digest'}
+                disabled={busy !== null}
+                onChange={(enabled) => void saveDigest({ digestEnabled: enabled })}
+                label={t.settings.telegramDigest}
+              />
+            </div>
+            {status.digestEnabled && (
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-[14px]">
+                  <span className="text-sub">{t.settings.telegramDigestTime}</span>
+                  <select
+                    value={status.digestHour}
+                    disabled={busy !== null}
+                    onChange={(event) => void saveDigest({ digestHour: Number(event.target.value) })}
+                    className="h-10 rounded-full border border-line-strong bg-transparent px-4 text-[14px] text-ink disabled:opacity-60"
+                  >
+                    {HOURS.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {`${String(hour).padStart(2, '0')}:00`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="text-[13px] text-muted">{t.settings.telegramDigestZone(status.timeZone)}</span>
+              </div>
+            )}
+          </div>
         </>
       ) : (
         <div className="flex flex-col gap-3">

@@ -17,6 +17,9 @@ export class TelegramStatusDto {
   readonly alertCategories: AlertCategory[]
   readonly importantSenders: string[]
   readonly importantTopics: string[]
+  readonly digestEnabled: boolean
+  readonly digestHour: number
+  readonly timeZone: string
   readonly botUsername: string | null
 
   constructor(
@@ -27,6 +30,9 @@ export class TelegramStatusDto {
     alertCategories: AlertCategory[],
     importantSenders: string[],
     importantTopics: string[],
+    digestEnabled: boolean,
+    digestHour: number,
+    timeZone: string,
     botUsername: string | null,
   ) {
     this.available = available
@@ -36,6 +42,9 @@ export class TelegramStatusDto {
     this.alertCategories = alertCategories
     this.importantSenders = importantSenders
     this.importantTopics = importantTopics
+    this.digestEnabled = digestEnabled
+    this.digestHour = digestHour
+    this.timeZone = timeZone
     this.botUsername = botUsername
   }
 
@@ -49,6 +58,9 @@ export class TelegramStatusDto {
       r.optionalList('alert_categories', readAlertCategory),
       r.optionalList('important_senders', readString),
       r.optionalList('important_topics', readString),
+      r.boolean('digest_enabled'),
+      r.number('digest_hour'),
+      r.string('time_zone'),
       r.optionalString('bot_username'),
     )
   }
@@ -89,6 +101,9 @@ export interface TelegramSettingsChange {
   alertCategories?: AlertCategory[]
   importantSenders?: string[]
   importantTopics?: string[]
+  digestEnabled?: boolean
+  digestHour?: number
+  timeZone?: string
 }
 
 /** A change to the Telegram settings; fields left out keep their value. */
@@ -105,6 +120,9 @@ export class TelegramSettingsDto {
     if (this.change.alertCategories !== undefined) json.alert_categories = this.change.alertCategories
     if (this.change.importantSenders !== undefined) json.important_senders = this.change.importantSenders
     if (this.change.importantTopics !== undefined) json.important_topics = this.change.importantTopics
+    if (this.change.digestEnabled !== undefined) json.digest_enabled = this.change.digestEnabled
+    if (this.change.digestHour !== undefined) json.digest_hour = this.change.digestHour
+    if (this.change.timeZone !== undefined) json.time_zone = this.change.timeZone
     return json
   }
 }
