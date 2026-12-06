@@ -56,6 +56,24 @@ function nextAnswer(conversationId: string): ChatMessage {
   }
 }
 
+// Sample data: questions about old mail find nothing in the synced 6 months.
+const OLDER_MAIL_RE = /passport|last year|old/i
+const MOCK_SYNC_MS = 6000
+
+function notFoundAnswer(conversationId: string): ChatMessage {
+  const months = Math.min(...MOCK_ACCOUNTS.filter((a) => a.is_active).map((a) => a.sync_months))
+  return {
+    id: newId(),
+    conversation_id: conversationId,
+    direction: 'assistant',
+    content: `I couldn't find anything about that in the last ${months} months of your mail. Want me to look further back?`,
+    status: 'sent',
+    sources: null,
+    created_at: new Date(Date.now() + ANSWER_OFFSET_MS).toISOString(),
+    sync_offer_months: months < 24 ? months + 6 : null,
+  }
+}
+
 function findConversation(conversationId: string): Conversation {
   const conversation = conversations.find((c) => c.id === conversationId)
   if (!conversation) throw new Error('Conversation not found')
@@ -119,6 +137,16 @@ export const mockApi: Api = {
     },
     async sync() {
       await delay(400)
+    },
+    async extendSync(request) {
+      await delay(400)
+      for (const account of MOCK_ACCOUNTS) {
+        if (!account.is_active || account.sync_months >= request.months) continue
+        account.sync_months = Math.min(request.months, 24)
+        account.is_syncing = true
+        setTimeout(() => (account.is_syncing = false), MOCK_SYNC_MS)
+      }
+      return readList(MOCK_ACCOUNTS, AccountSummaryDto.fromJson)
     },
     async toggle(accountId) {
       await delay(500)
@@ -198,7 +226,7 @@ export const mockApi: Api = {
         attachments,
         created_at: nowIso(),
       }
-      const answer = nextAnswer(conversation.id)
+      const answer = OLDER_MAIL_RE.test(request.message) ? notFoundAnswer(conversation.id) : nextAnswer(conversation.id)
       loadMessages(conversation.id).push(question, answer)
       conversation.last_modified_at = nowIso()
       return ChatResponseDto.fromJson({ conversation, question, message: answer })

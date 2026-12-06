@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.dto.apiResponseDto import ApiResponseDto
-from app.modules.accounts.dto.accountDto import ConnectProviderDto, ConnectRedirectDto
+from app.modules.accounts.dto.accountDto import ConnectProviderDto, ConnectRedirectDto, ExtendSyncDto
 from app.modules.accounts.services.accountService import AccountService
 from app.modules.auth.dto.oauthIntentDto import OAuthIntentDto, OAuthMode
 from app.modules.auth.services.googleOauthService import GoogleOAuthService
@@ -42,6 +42,9 @@ class AccountsController:
         self.service.requireOwnedAccount(accountId, user.id)
         JobQueue(self.session).enqueueAccountSync(accountId)
         return ApiResponseDto.ok(None, "Sync started")
+
+    def extendSync(self, request: ExtendSyncDto, user: User) -> ApiResponseDto:
+        return ApiResponseDto.ok(self.service.extendSync(user.id, request), "Sync widened")
 
     def toggle(self, accountId: uuid.UUID, user: User) -> ApiResponseDto:
         return ApiResponseDto.ok(self.service.toggleAccount(accountId, user.id), "Account toggled")

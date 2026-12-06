@@ -56,6 +56,10 @@ export const MOCK_ACCOUNTS: AccountSummary[] = [
     display_label: 'Work Gmail',
     is_active: true,
     connected_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30).toISOString(),
+    sync_months: 6,
+    synced_since: new Date(Date.now() - 1000 * 60 * 60 * 24 * 180).toISOString(),
+    is_syncing: false,
+    sync_error: null,
   },
   {
     id: 'acct_personal_002',
@@ -65,6 +69,10 @@ export const MOCK_ACCOUNTS: AccountSummary[] = [
     display_label: 'Personal Gmail',
     is_active: false,
     connected_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 9).toISOString(),
+    sync_months: 6,
+    synced_since: new Date(Date.now() - 1000 * 60 * 60 * 24 * 180).toISOString(),
+    is_syncing: false,
+    sync_error: null,
   },
 ]
 

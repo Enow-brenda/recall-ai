@@ -1,4 +1,4 @@
-import type { AccountSummaryDto, ConnectRedirectDto, ProviderInfoDto } from './dto/accountDto'
+import type { AccountSummaryDto, ConnectRedirectDto, ExtendSyncDto, ProviderInfoDto } from './dto/accountDto'
 import type { AdminStatsDto } from './dto/adminDto'
 import type {
   AttachmentDto,
@@ -37,6 +37,8 @@ export interface Api {
     providers: () => Promise<ProviderInfoDto[]>
     list: () => Promise<AccountSummaryDto[]>
     sync: (accountId: string) => Promise<void>
+    /** Sync further back in time; returns every account with its new sync state. */
+    extendSync: (request: ExtendSyncDto) => Promise<AccountSummaryDto[]>
     toggle: (accountId: string) => Promise<AccountSummaryDto>
     connect: (provider: string) => Promise<ConnectRedirectDto>
   }

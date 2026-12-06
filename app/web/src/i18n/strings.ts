@@ -196,6 +196,13 @@ const en = {
   },
   chat: {
     indexingTitle: 'Recall is reading your inbox',
+    syncingTitle: 'Syncing your mail',
+    syncingBody: 'New emails show up in answers as soon as they are in.',
+    /** "the last …": 12 → "year", 18 → "18 months", 24 → "2 years". */
+    period: (months: number) => (months % 12 ? `${months} months` : months === 12 ? 'year' : `${months / 12} years`),
+    searchBack: (period: string) => `Search the last ${period}`,
+    searchingBack: (period: string) => `Fetching mail from the last ${period}. I’ll ask again when it’s in.`,
+    searchBackFailed: 'Could not look further back. Try again.',
     indexingBody: 'Emails, attachments and links are being indexed so you can ask anything.',
     hello: 'What would you like to recall?',
     commandsLabel: 'Commands',
@@ -365,6 +372,8 @@ const en = {
     syncing: 'Syncing',
     syncStarted: 'Sync started. New emails appear in a few minutes.',
     syncFailed: 'Sync failed. Try again.',
+    syncingNow: 'Syncing now',
+    syncedBack: (period: string) => `Mail from the last ${period}`,
     done: 'Done',
     add: 'Add account',
     none: 'No inbox connected yet.',
@@ -620,6 +629,14 @@ const fr: Strings = {
   },
   chat: {
     indexingTitle: 'Recall lit votre boîte mail',
+    syncingTitle: 'Synchronisation de vos e-mails',
+    syncingBody: 'Les nouveaux e-mails apparaissent dans les réponses dès leur arrivée.',
+    /** « sur … » : 12 → « la dernière année », 18 → « les 18 derniers mois ». */
+    period: (months: number) =>
+      months % 12 ? `les ${months} derniers mois` : months === 12 ? 'la dernière année' : `les ${months / 12} dernières années`,
+    searchBack: (period: string) => `Chercher sur ${period}`,
+    searchingBack: (period: string) => `Récupération des e-mails sur ${period}. Je reposerai la question une fois terminé.`,
+    searchBackFailed: 'Impossible de chercher plus loin. Réessayez.',
     indexingBody: 'E-mails, pièces jointes et liens sont indexés pour que vous puissiez tout demander.',
     hello: 'Que voulez-vous retrouver ?',
     commandsLabel: 'Commandes',
@@ -789,6 +806,8 @@ const fr: Strings = {
     syncing: 'Synchronisation',
     syncStarted: 'Synchronisation lancée. Les nouveaux e-mails arrivent dans quelques minutes.',
     syncFailed: 'La synchronisation a échoué. Réessayez.',
+    syncingNow: 'Synchronisation en cours',
+    syncedBack: (period: string) => `E-mails sur ${period}`,
     done: 'Terminé',
     add: 'Ajouter un compte',
     none: 'Aucune boîte connectée pour l’instant.',

@@ -103,6 +103,7 @@ export const realApi: Api = {
     providers: () => request('GET', '/accounts/providers', listOf(ProviderInfoDto.fromJson)),
     list: () => request('GET', '/accounts', listOf(AccountSummaryDto.fromJson)),
     sync: (accountId) => requestNothing('POST', `/accounts/${encodeURIComponent(accountId)}/sync`),
+    extendSync: (extend) => request('POST', '/accounts/extend-sync', listOf(AccountSummaryDto.fromJson), extend),
     toggle: (accountId) => request('PATCH', `/accounts/${encodeURIComponent(accountId)}/toggle`, AccountSummaryDto.fromJson),
     connect: (provider) => request('POST', '/accounts/connect', ConnectRedirectDto.fromJson, new ConnectProviderDto(provider)),
   },

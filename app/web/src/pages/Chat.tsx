@@ -9,6 +9,7 @@ import { ConversationInput } from '../components/ConversationInput'
 import { EmailPanel } from '../components/EmailPanel'
 import { Icon } from '../components/Icon'
 import { BotAvatar } from '../components/Logo'
+import { SyncingEnvelope } from '../components/SyncingEnvelope'
 
 export function Chat() {
   const { conversationId } = useParams()
@@ -42,6 +43,7 @@ export function Chat() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 md:px-7">
             <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
+              {chat.isSyncing && !chat.indexing && !chat.searchingBack && <SyncingBanner />}
               {chat.indexing ? (
                 <IndexingState />
               ) : isEmpty ? (
@@ -72,12 +74,25 @@ export function Chat() {
   )
 }
 
+function SyncingBanner() {
+  const { t } = usePreferences()
+  return (
+    <div className="sticky top-0 z-10 flex items-center gap-3 self-center rounded-full border border-line bg-raised py-1.5 pr-4 pl-2 shadow-sm" role="status">
+      <SyncingEnvelope size={36} className="shrink-0 text-ink" />
+      <div className="flex min-w-0 flex-col">
+        <span className="text-[13.5px] font-medium">{t.chat.syncingTitle}</span>
+        <span className="text-[12.5px] text-muted">{t.chat.syncingBody}</span>
+      </div>
+    </div>
+  )
+}
+
 function IndexingState() {
   const { t } = usePreferences()
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-6 text-center">
       <div className="flex w-full max-w-[560px] items-center gap-3.5 rounded-2xl border border-line bg-surface px-[18px] py-3.5 text-left">
-        <span className="h-2 w-2 flex-none animate-pulse rounded-full bg-accent" />
+        <SyncingEnvelope size={44} className="flex-none text-ink" />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="text-[13.5px] font-medium">{t.chat.indexingTitle}</span>
           <div className="h-1 overflow-hidden rounded-full bg-line">

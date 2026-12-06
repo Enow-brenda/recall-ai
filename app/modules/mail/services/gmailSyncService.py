@@ -1,9 +1,11 @@
 import logging
+from datetime import datetime, timedelta, timezone
 
 from googleapiclient.errors import HttpError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.exceptions import InvalidRequestError
 from app.modules.accounts.models.connectedAccount import ConnectedAccount
 from app.modules.mail.models.email import Email
 from app.modules.mail.repositories.emailRepository import EmailRepository
@@ -18,13 +20,19 @@ SAVE_CHUNK_SIZE = 20  # messages fetched, embedded and committed together
 HISTORY_TYPES = ["messageAdded"]
 SKIPPED_LABELS = {"SPAM", "TRASH"}  # messages.list leaves these out too
 HTTP_NOT_FOUND = 404
+HTTP_FORBIDDEN = 403
+INSUFFICIENT_SCOPE_TEXT = "insufficient authentication scopes"
+GMAIL_PERMISSION_MESSAGE = "Recall can't read this Gmail. Reconnect it and tick \"Read your email\" on Google's screen"
+DAYS_PER_MONTH = 30
 
 
 class GmailSyncService:
     """Brings a connected Gmail account's messages into the database.
 
-    The first sync reads the newest `max_sync_messages`. After that, Gmail's
-    history (from the stored `history_id`) gives only what arrived since.
+    The first sync reads the account's last `sync_months` months (at most
+    `max_sync_messages`). After that, Gmail's history (from the stored
+    `history_id`) gives only what arrived since. When the user widens the
+    window, the next sync also fetches the older months.
     """
 
     def __init__(self, session: Session):
@@ -40,33 +48,67 @@ class GmailSyncService:
     def syncAccount(self, account: ConnectedAccount) -> int:
         """Store the messages not stored yet. Each chunk is committed as it is
         saved, so an interrupted sync keeps what it already finished."""
+        try:
+            return self._sync(account)
+        except HttpError as error:
+            if error.resp.status == HTTP_FORBIDDEN and INSUFFICIENT_SCOPE_TEXT in str(error).lower():
+                # Gmail access was left unticked on Google's consent screen: retrying cannot help.
+                raise InvalidRequestError(GMAIL_PERMISSION_MESSAGE) from None
+            raise
+
+    def _sync(self, account: ConnectedAccount) -> int:
         gmailApi = self.gmailApis.forAccount(account)
+        windowStart = self.windowStart(account.sync_months)
         changes = self._historySince(gmailApi, account.history_id) if account.history_id else None
+        olderIds: list[str] = []
         if changes is None:
             # Read the mailbox position first, so mail arriving during the
             # full listing is picked up by the next incremental sync.
             historyId = self._currentHistoryId(gmailApi)
-            messageIds = self._listMessageIds(gmailApi, settings.max_sync_messages)
+            messageIds = self._listMessageIds(gmailApi, settings.max_sync_messages, self._windowQuery(windowStart, None))
         else:
             messageIds, historyId = changes
+            if account.synced_since is None or windowStart < account.synced_since:
+                # The user asked to look further back: fetch the months before what is stored.
+                query = self._windowQuery(windowStart, account.synced_since)
+                olderIds = self._listMessageIds(gmailApi, settings.max_sync_messages, query)
         incremental = changes is not None
         self.arrivedEmails = []
-        stored = self.emails.findStoredExternalIds(account.id, messageIds)
-        newIds = [messageId for messageId in messageIds if messageId not in stored]
+        newIds = self._unstoredIds(account, messageIds)
+        newOlderIds = [messageId for messageId in self._unstoredIds(account, olderIds) if messageId not in newIds]
 
         # End the read transaction before the slow fetch loop; servers drop
         # connections left idle inside a transaction.
         self.session.commit()
 
         saved = 0
-        for start in range(0, len(newIds), SAVE_CHUNK_SIZE):
-            savedEmails = self._saveMessages(account, gmailApi, newIds[start : start + SAVE_CHUNK_SIZE])
-            saved += len(savedEmails)
-            if incremental:
-                self.arrivedEmails += savedEmails
+        for ids, arrived in ((newIds, incremental), (newOlderIds, False)):
+            for start in range(0, len(ids), SAVE_CHUNK_SIZE):
+                savedEmails = self._saveMessages(account, gmailApi, ids[start : start + SAVE_CHUNK_SIZE])
+                saved += len(savedEmails)
+                if arrived:
+                    self.arrivedEmails += savedEmails
         account.history_id = historyId
+        account.synced_since = windowStart if account.synced_since is None else min(account.synced_since, windowStart)
         self.session.commit()
         return saved
+
+    @staticmethod
+    def windowStart(months: int) -> datetime:
+        """The oldest date a sync reaches back to, `months` months ago."""
+        return datetime.now(timezone.utc) - timedelta(days=DAYS_PER_MONTH * months)
+
+    @staticmethod
+    def _windowQuery(after: datetime, before: datetime | None) -> str:
+        """A Gmail search for mail between two moments (epoch seconds)."""
+        query = f"after:{int(after.timestamp())}"
+        if before is not None:
+            query += f" before:{int(before.timestamp())}"
+        return query
+
+    def _unstoredIds(self, account: ConnectedAccount, messageIds: list[str]) -> list[str]:
+        stored = self.emails.findStoredExternalIds(account.id, messageIds)
+        return [messageId for messageId in messageIds if messageId not in stored]
 
     def _saveMessages(self, account: ConnectedAccount, gmailApi, messageIds: list[str]) -> list[Email]:
         emails: list[Email] = []
@@ -79,15 +121,20 @@ class GmailSyncService:
         self.session.commit()
         return saved
 
-    def _listMessageIds(self, gmailApi, limit: int) -> list[str]:
-        """Newest-first message ids, following Gmail's pages up to `limit`."""
+    def _listMessageIds(self, gmailApi, limit: int, query: str) -> list[str]:
+        """Newest-first ids of messages matching `query`, following Gmail's pages up to `limit`."""
         messageIds: list[str] = []
         pageToken = None
         while len(messageIds) < limit:
             page = (
                 gmailApi.users()
                 .messages()
-                .list(userId=GMAIL_USER, maxResults=min(GMAIL_PAGE_SIZE, limit - len(messageIds)), pageToken=pageToken)
+                .list(
+                    userId=GMAIL_USER,
+                    q=query,
+                    maxResults=min(GMAIL_PAGE_SIZE, limit - len(messageIds)),
+                    pageToken=pageToken,
+                )
                 .execute()
             )
             messageIds += [message["id"] for message in page.get("messages", [])]

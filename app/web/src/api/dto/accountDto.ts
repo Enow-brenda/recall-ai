@@ -30,8 +30,27 @@ export class AccountSummaryDto {
   readonly displayLabel: string
   readonly isActive: boolean
   readonly connectedAt: Date
+  /** How many months back the user asked to sync. */
+  readonly syncMonths: number
+  /** How far back mail is stored; null before the first sync. */
+  readonly syncedSince: Date | null
+  readonly isSyncing: boolean
+  /** Why the last sync failed, in words for the user. */
+  readonly syncError: string | null
 
-  constructor(id: string, providerKey: string, providerDisplayName: string, accountIdentifier: string, displayLabel: string, isActive: boolean, connectedAt: Date) {
+  constructor(
+    id: string,
+    providerKey: string,
+    providerDisplayName: string,
+    accountIdentifier: string,
+    displayLabel: string,
+    isActive: boolean,
+    connectedAt: Date,
+    syncMonths: number,
+    syncedSince: Date | null,
+    isSyncing: boolean,
+    syncError: string | null,
+  ) {
     this.id = id
     this.providerKey = providerKey
     this.providerDisplayName = providerDisplayName
@@ -39,6 +58,10 @@ export class AccountSummaryDto {
     this.displayLabel = displayLabel
     this.isActive = isActive
     this.connectedAt = connectedAt
+    this.syncMonths = syncMonths
+    this.syncedSince = syncedSince
+    this.isSyncing = isSyncing
+    this.syncError = syncError
   }
 
   static fromJson(json: unknown, path = '$'): AccountSummaryDto {
@@ -51,7 +74,26 @@ export class AccountSummaryDto {
       r.string('display_label'),
       r.boolean('is_active'),
       r.date('connected_at'),
+      r.number('sync_months'),
+      r.optionalDate('synced_since'),
+      r.boolean('is_syncing'),
+      r.optionalString('sync_error'),
     )
+  }
+}
+
+/** Sync further back: up to `months` months (the server stops at two years). */
+export class ExtendSyncDto {
+  readonly months: number
+  readonly accountIds: string[] | null
+
+  constructor(months: number, accountIds: string[] | null = null) {
+    this.months = months
+    this.accountIds = accountIds
+  }
+
+  toJson(): Record<string, unknown> {
+    return { months: this.months, account_ids: this.accountIds }
   }
 }
 

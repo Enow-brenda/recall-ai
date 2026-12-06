@@ -100,8 +100,10 @@ class ConversationService:
         self.session.commit()
         return deletedIds
 
-    def addAssistantMessage(self, conversation: Conversation, content: str, sources: list[SourceDto]) -> Message:
-        return self._addMessage(conversation, MessageDirection.ASSISTANT, content, sources, [])
+    def addAssistantMessage(
+        self, conversation: Conversation, content: str, sources: list[SourceDto], syncOfferMonths: int | None = None
+    ) -> Message:
+        return self._addMessage(conversation, MessageDirection.ASSISTANT, content, sources, [], syncOfferMonths)
 
     def _addMessage(
         self,
@@ -110,6 +112,7 @@ class ConversationService:
         content: str,
         sources: list[SourceDto],
         uploads: list[ChatUpload],
+        syncOfferMonths: int | None = None,
     ) -> Message:
         now = datetime.now(timezone.utc)
         conversation.last_modified_at = now
@@ -118,6 +121,7 @@ class ConversationService:
             direction=direction,
             content=content,
             status=MessageStatus.SENT,
+            sync_offer_months=syncOfferMonths,
             created_at=now,
         )
         message.setSources(sources)

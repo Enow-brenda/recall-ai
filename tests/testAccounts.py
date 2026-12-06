@@ -53,3 +53,28 @@ def testManualSyncIsQueuedOnce(client):
     for _ in range(2):
         assert client.post(f"/api/accounts/{accountId}/sync", headers=me.headers).status_code == 200
     assert pendingSyncIdentifiers() == ["me@example.com"]
+
+
+def testExtendSyncWidensTheWindowAndQueuesASync(client):
+    me = createUser()
+    addAccount(me.id, "me@example.com")
+    accounts = client.get("/api/accounts", headers=me.headers).json()["data"]
+    assert (accounts[0]["sync_months"], accounts[0]["is_syncing"], accounts[0]["sync_error"]) == (6, False, None)
+
+    widened = client.post("/api/accounts/extend-sync", headers=me.headers, json={"months": 36}).json()["data"]
+    assert (widened[0]["sync_months"], widened[0]["is_syncing"]) == (24, True)  # capped at two years
+    assert pendingSyncIdentifiers() == ["me@example.com"]
+
+
+def testFailedSyncIsShownInWords(client):
+    from app.modules.jobs.models.job import Job, JobKind, JobStatus
+    from app.modules.mail.services.gmailSyncService import GMAIL_PERMISSION_MESSAGE
+
+    me = createUser()
+    accountId = addAccount(me.id, "me@example.com")
+    with database.sessionScope() as session:
+        session.add(
+            Job(kind=JobKind.SYNC_ACCOUNT, account_id=accountId, status=JobStatus.FAILED, attempts=1, last_error=GMAIL_PERMISSION_MESSAGE)
+        )
+    account = client.get("/api/accounts", headers=me.headers).json()["data"][0]
+    assert (account["is_syncing"], account["sync_error"]) == (False, GMAIL_PERMISSION_MESSAGE)

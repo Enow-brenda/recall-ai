@@ -6,6 +6,7 @@ import { usePreferences } from '../../context/PreferencesContext'
 import { Icon } from '../Icon'
 import { Modal } from '../Modal'
 import { Spinner } from '../Controls'
+import { SyncingEnvelope } from '../SyncingEnvelope'
 import { ToggleSwitch } from '../ToggleSwitch'
 
 interface ConnectedAccountsModalProps {
@@ -33,6 +34,7 @@ export function ConnectedAccountsModal({ open, onClose, onAdd, onManaged }: Conn
     try {
       await api.accounts.sync(accountId)
       setSyncResult((prev) => ({ ...prev, [accountId]: 'ok' }))
+      void chat.refreshAccounts()
     } catch {
       setSyncResult((prev) => ({ ...prev, [accountId]: 'error' }))
     } finally {
@@ -77,11 +79,15 @@ export function ConnectedAccountsModal({ open, onClose, onAdd, onManaged }: Conn
                 <span className="truncate text-[12.5px] text-muted">
                   {acc.displayLabel} · {acc.isActive ? t.accounts.active : t.accounts.pausedMeta}
                 </span>
+                <span className="truncate text-[12.5px] text-muted">
+                  {acc.isSyncing ? t.accounts.syncingNow : t.accounts.syncedBack(t.chat.period(acc.syncMonths))}
+                </span>
               </div>
+              {acc.isSyncing && <SyncingEnvelope size={34} className="shrink-0 text-ink" />}
               <button
                 type="button"
                 onClick={() => void sync(acc.id)}
-                disabled={syncing !== null}
+                disabled={syncing !== null || acc.isSyncing}
                 className="flex h-[34px] items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-surface disabled:opacity-60"
               >
                 {syncing === acc.id ? <Spinner size={14} /> : <Icon name="sync" size={15} />}
@@ -94,7 +100,13 @@ export function ConnectedAccountsModal({ open, onClose, onAdd, onManaged }: Conn
                 label={t.sidebar.toggle(acc.accountIdentifier)}
               />
             </div>
-            {syncResult[acc.id] && (
+            {acc.syncError && !acc.isSyncing && (
+              <p className="m-0 flex items-center gap-2 rounded-xl bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">
+                <Icon name="error" size={15} />
+                {acc.syncError}
+              </p>
+            )}
+            {syncResult[acc.id] && !acc.syncError && (
               <p
                 className={`m-0 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] ${
                   syncResult[acc.id] === 'ok' ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'

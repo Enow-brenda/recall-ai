@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import getSession
 from app.modules.accounts.controllers.accountsController import AccountsController
-from app.modules.accounts.dto.accountDto import ConnectProviderDto
+from app.modules.accounts.dto.accountDto import ConnectProviderDto, ExtendSyncDto
 from app.modules.auth.dependencies import getCurrentUser
 from app.modules.users.models.user import User
 
@@ -29,6 +29,15 @@ def listAccounts(user: User = Depends(getCurrentUser), session: Session = Depend
 @accountsRouter.get("/providers")
 def listProviders(user: User = Depends(getCurrentUser), session: Session = Depends(getSession)):
     return AccountsController(session).listProviders()
+
+
+@accountsRouter.post("/extend-sync")
+def extendSync(
+    request: ExtendSyncDto,
+    user: User = Depends(getCurrentUser),
+    session: Session = Depends(getSession),
+):
+    return AccountsController(session).extendSync(request, user)
 
 
 @accountsRouter.post("/{accountId}/sync")
