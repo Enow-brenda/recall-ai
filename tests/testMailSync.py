@@ -163,3 +163,11 @@ def testMissingGmailPermissionIsReportedWithoutRetrying(gmail, monkeypatch):
     _, accountId = newAccount()
     with pytest.raises(InvalidRequestError, match="Read your email"):
         syncAccount(accountId)
+
+
+def testMalformedLinkDoesNotStopTheSync(gmail):
+    gmail.messageById["m1"].body = "Broken https://[oops and fine https://studio.co/ok"
+    user, accountId = newAccount()
+    assert syncAccount(accountId) == 2
+    with database.sessionScope() as session:
+        assert UserRepository(session).countLinks(user.id) == 2  # m1's good link and m2's link
