@@ -204,3 +204,29 @@
 .answer ul, .answer ol { margin: 0 0 0.75em; padding-left: 1.25em; }
 .answer strong { font-weight: 600; }
 .answer a { color: var(--accent-text); }
+
+/* ---------- Syncing envelope ---------- */
+@keyframes sync-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes sync-flap {
+  0%, 100% { transform: rotateX(0deg); }
+  18%, 82% { transform: rotateX(180deg); }
+}
+@keyframes sync-letter {
+  0%, 15% { transform: translateY(6px); opacity: 0; }
+  30% { opacity: 1; }
+  70% { transform: translateY(-17px); opacity: 1; }
+  100% { transform: translateY(-22px); opacity: 0; }
+}
+
+.sync-envelope { overflow: visible; }
+.sync-ring { transform-origin: 32px 32px; animation: sync-spin 1.2s linear infinite; }
+.sync-flap { transform-box: fill-box; transform-origin: 50% 0; animation: sync-flap 1.8s ease-in-out infinite; }
+.sync-letter { opacity: 0; animation: sync-letter 1.8s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-ring { animation-duration: 3s; }
+  .sync-flap { animation: none; transform: rotateX(180deg); }
+  .sync-letter { animation: none; opacity: 1; transform: translateY(-8px); }
+}

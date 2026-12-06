@@ -19,6 +19,7 @@ class ChatMessageDto(BaseModel):
     content: str
     status: MessageStatus
     sources: list[SourceDto] | None = None
+    sync_offer_months: int | None = None
     attachments: list[ChatUploadDto] = []
     created_at: datetime
     edited_at: datetime | None = None
@@ -32,6 +33,7 @@ class ChatMessageDto(BaseModel):
             content=message.content,
             status=message.status,
             sources=message.getSources() or None,
+            sync_offer_months=message.sync_offer_months,
             attachments=[ChatUploadDto.fromModel(upload) for upload in message.uploads],
             created_at=message.created_at,
             edited_at=message.edited_at,

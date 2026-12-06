@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import type { ReactNode } from 'react'
+import { ExtendSyncDto } from '../api/dto/accountDto'
 import type { AccountSummaryDto } from '../api/dto/accountDto'
 import {
   ChatMessageDto,
@@ -19,6 +20,19 @@ import {
 } from '../api/dto/chatDto'
 import type { AttachmentDto } from '../api/dto/chatDto'
 import { api } from '../api/client'
+
+const SYNC_POLL_MS = 4000 // while a sync runs
+const IDLE_POLL_MS = 60_000 // to notice scheduled syncs
+const SEARCH_BACK_TIMEOUT_MS = 15 * 60_000
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const anySyncing = (accounts: AccountSummaryDto[]) => accounts.some((a) => a.isActive && a.isSyncing)
+
+/** An answer that found nothing, being asked again once older mail is synced. */
+export interface SearchingBack {
+  answerId: string
+  months: number
+}
 
 interface ChatState {
   conversations: ConversationDto[]
@@ -179,6 +193,9 @@ function reducer(state: ChatState, action: ChatAction): ChatState {
 
 interface ChatContextValue extends ChatState {
   togglingAccountId: string | null
+  /** Some searched inbox is syncing right now. */
+  isSyncing: boolean
+  searchingBack: SearchingBack | null
   creatingConversation: boolean
   selectingConversationId: string | null
   refreshAccounts: () => Promise<void>
@@ -196,6 +213,8 @@ interface ChatContextValue extends ChatState {
   resendMessage: (messageId: string) => Promise<void>
   /** Deletes a message; a question takes its answer with it. */
   deleteMessage: (messageId: string) => Promise<void>
+  /** Syncs `months` back, then asks the question before this answer again. Throws if the sync could not start. */
+  searchFurtherBack: (answerId: string, months: number) => Promise<void>
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null)
@@ -207,6 +226,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [togglingAccountId, setTogglingAccountId] = useState<string | null>(null)
   const [creatingConversation, setCreatingConversation] = useState(false)
   const [selectingConversationId, setSelectingConversationId] = useState<string | null>(null)
+  const [searchingBack, setSearchingBack] = useState<SearchingBack | null>(null)
+  const isSyncing = anySyncing(state.accounts)
 
   const refreshAccounts = useCallback(async () => {
     const accounts = await api.accounts.list()
@@ -341,6 +362,34 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'messages/remove', conversationId, ids: res.deletedIds })
   }, [])
 
+  const searchFurtherBack = useCallback(
+    async (answerId: string, months: number) => {
+      const accounts = await api.accounts.extendSync(new ExtendSyncDto(months))
+      dispatch({ type: 'accounts/replace', accounts })
+      setSearchingBack({ answerId, months })
+      try {
+        const giveUpAt = Date.now() + SEARCH_BACK_TIMEOUT_MS
+        let syncing = anySyncing(accounts)
+        while (syncing && Date.now() < giveUpAt) {
+          await sleep(SYNC_POLL_MS)
+          const latest = await api.accounts.list()
+          dispatch({ type: 'accounts/replace', accounts: latest })
+          syncing = anySyncing(latest)
+        }
+      } finally {
+        setSearchingBack(null)
+      }
+      await retryAnswer(answerId)
+    },
+    [retryAnswer],
+  )
+
+  // Keep the sync state fresh: often while mail is syncing, now and then otherwise.
+  useEffect(() => {
+    const timer = setInterval(() => void refreshAccounts().catch(() => undefined), isSyncing ? SYNC_POLL_MS : IDLE_POLL_MS)
+    return () => clearInterval(timer)
+  }, [isSyncing, refreshAccounts])
+
   // First-run bootstrap
   useEffect(() => {
     let cancelled = false
@@ -370,6 +419,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       ...state,
       activeMessages,
       togglingAccountId,
+      isSyncing,
+      searchingBack,
       creatingConversation,
       selectingConversationId,
       refreshAccounts,
@@ -383,11 +434,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       retryAnswer,
       resendMessage,
       deleteMessage,
+      searchFurtherBack,
     }),
     [
       state,
       activeMessages,
       togglingAccountId,
+      isSyncing,
+      searchingBack,
       creatingConversation,
       selectingConversationId,
       refreshAccounts,
@@ -401,6 +455,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       retryAnswer,
       resendMessage,
       deleteMessage,
+      searchFurtherBack,
     ],
   )
 

@@ -5,7 +5,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from app.modules.jobs.models.job import Job, JobStatus
+from app.modules.jobs.models.job import Job, JobKind, JobStatus
 
 
 class JobRepository:
@@ -57,6 +57,18 @@ class JobRepository:
 
     def findById(self, jobId: uuid.UUID) -> Job | None:
         return self.session.get(Job, jobId)
+
+    def latestForAccounts(self, kind: JobKind, accountIds: list[uuid.UUID]) -> dict[uuid.UUID, Job]:
+        """The newest job of `kind` for each account that has one."""
+        if not accountIds:
+            return {}
+        query = (
+            select(Job)
+            .where(Job.kind == kind, Job.account_id.in_(accountIds))
+            .order_by(Job.account_id, Job.created_at.desc())
+            .distinct(Job.account_id)
+        )
+        return {job.account_id: job for job in self.session.scalars(query)}
 
     def listForAccount(self, accountId: uuid.UUID) -> list[Job]:
         return list(self.session.scalars(select(Job).where(Job.account_id == accountId).order_by(Job.created_at)))

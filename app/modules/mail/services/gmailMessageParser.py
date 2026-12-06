@@ -97,10 +97,14 @@ class GmailMessageParser:
             if url in seen:
                 continue
             seen.add(url)
+            try:
+                domain = urlparse(url).netloc
+            except ValueError:
+                continue  # malformed, e.g. "https://[broken": skip the link, keep the email
             start = max(0, match.start() - LINK_CONTEXT_CHARS)
             end = min(len(body), match.end() + LINK_CONTEXT_CHARS)
             snippet = " ".join(body[start:end].split())[:LINK_SNIPPET_MAX_CHARS]
-            links.append(Link(url=url, domain=urlparse(url).netloc, context_snippet=snippet))
+            links.append(Link(url=url, domain=domain, context_snippet=snippet))
         return links
 
     def _extractBody(self, payload: dict) -> str:

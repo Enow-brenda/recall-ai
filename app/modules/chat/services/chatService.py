@@ -1,10 +1,12 @@
 import re
 import uuid
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import InvalidRequestError, QuotaExceededError
+from app.modules.accounts.models.connectedAccount import MAX_SYNC_MONTHS, SYNC_MONTHS_STEP
 from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
 from app.modules.chat.dto.chatMessageDto import ChatMessageDto, ChatRequestDto, ChatResponseDto, EditMessageDto
 from app.modules.chat.dto.conversationDto import ConversationDto
@@ -32,6 +34,12 @@ FALLBACK_SOURCE_COUNT = 2  # cards shown when the model cites nothing
 
 SMALL_TALK_REPLY = "Hi! I can search your connected inbox — try a sender, topic, or date-range question."
 NOT_FOUND_REPLY = "I couldn't find anything about that in your connected accounts."
+NOT_FOUND_IN_WINDOW_REPLY = "I couldn't find anything about that in the last {period} of your mail."
+SYNC_OFFER_REPLY = (
+    "I couldn't find anything about that in the last {period} of your mail. "
+    "Want me to look further back, to the last {nextPeriod}?"
+)
+MONTHS_PER_YEAR = 12
 QUOTA_REPLY = "I've reached my daily AI limit — please try again tomorrow."
 FAILURE_REPLY = "I couldn't generate an answer just now — please try again in a moment."
 ATTACHMENT_ONLY_QUESTION = "What is in the attached file(s)?"
@@ -48,6 +56,22 @@ PHRASE_GREETINGS = {
     "thank you", "hey there", "hi there", "hello there", "hope u are well",
     "how s it going", "how is it going",
 }
+
+
+def describeMonths(months: int) -> str:
+    """6 -> "6 months", 12 -> "year", 24 -> "2 years" (read after "the last")."""
+    if months % MONTHS_PER_YEAR:
+        return f"{months} months"
+    years = months // MONTHS_PER_YEAR
+    return "year" if years == 1 else f"{years} years"
+
+
+@dataclass
+class Answer:
+    text: str
+    sources: list[SourceDto] = field(default_factory=list)
+    answered: bool = False  # a real answer, charged to the quota
+    syncOfferMonths: int | None = None
 
 
 class ChatService:
@@ -86,17 +110,17 @@ class ChatService:
     def _reply(
         self, user: User, conversation: Conversation, question: Message, accountIds: list[uuid.UUID] | None
     ) -> ChatResponseDto:
-        answerText, sources, answered = self._buildAnswer(user, conversation, question, accountIds)
+        answer = self._buildAnswer(user, conversation, question, accountIds)
         LlmUsageRepository(self.session).record(user.id, LlmPurpose.ANSWER, self.llm)
 
         try:
-            reply = self.conversations.addAssistantMessage(conversation, answerText, sources)
+            reply = self.conversations.addAssistantMessage(conversation, answer.text, answer.sources, answer.syncOfferMonths)
         except Exception:
             self.session.rollback()
             raise QuotaExceededError("Server is saturated. Please try again later.") from None
 
         # Charge the quota only when a real answer was produced and stored.
-        if answered:
+        if answer.answered:
             self.usage.recordQuestion(user)
 
         return ChatResponseDto(
@@ -107,14 +131,14 @@ class ChatService:
 
     def _buildAnswer(
         self, user: User, conversation: Conversation, question: Message, accountIds: list[uuid.UUID] | None
-    ) -> tuple[str, list[SourceDto], bool]:
+    ) -> Answer:
         text = question.content or ""
         attachments = [self._toLlmAttachment(upload) for upload in self.uploads.withData(question.id)]
         if not attachments and ChatCommandService.isCommand(text):
             reply = ChatCommandService(self.session).run(user, text)
-            return reply.content, reply.sources, False
+            return Answer(reply.content, reply.sources)
         if not attachments and self.isSmallTalk(text):
-            return SMALL_TALK_REPLY, [], False
+            return Answer(SMALL_TALK_REPLY)
 
         hits: list[SearchHit] = []
         if text.strip():
@@ -128,7 +152,7 @@ class ChatService:
                 minSimilarity=settings.search_min_similarity,
             )
         if not hits and not attachments:
-            return NOT_FOUND_REPLY, [], False
+            return self._notFound(user.id, accountIds)
 
         prompt = text.strip() or ATTACHMENT_ONLY_QUESTION
         llmSources = [self._toLlmSource(hit) for hit in hits]
@@ -138,13 +162,27 @@ class ChatService:
             else:
                 answerText = self.llm.answer(prompt, llmSources)
         except LlmQuotaLimitedError:
-            return QUOTA_REPLY, [], False
+            return Answer(QUOTA_REPLY)
         except Exception:
-            return FAILURE_REPLY, [], False
+            return Answer(FAILURE_REPLY)
 
         if not answerText or not answerText.strip():
-            return FAILURE_REPLY, [], False
-        return answerText, self._citedSources(user.id, answerText, hits) if hits else [], True
+            return Answer(FAILURE_REPLY)
+        return Answer(answerText, self._citedSources(user.id, answerText, hits) if hits else [], answered=True)
+
+    def _notFound(self, userId: uuid.UUID, accountIds: list[uuid.UUID] | None) -> Answer:
+        """Nothing matched. If the searched inboxes only hold recent mail, offer to look further back."""
+        accounts = [
+            account for account in self.accounts.listActiveForUser(userId) if not accountIds or account.id in accountIds
+        ]
+        if not accounts:
+            return Answer(NOT_FOUND_REPLY)
+        months = min(account.sync_months for account in accounts)
+        if months >= MAX_SYNC_MONTHS:
+            return Answer(NOT_FOUND_IN_WINDOW_REPLY.format(period=describeMonths(months)))
+        nextMonths = min(months + SYNC_MONTHS_STEP, MAX_SYNC_MONTHS)
+        text = SYNC_OFFER_REPLY.format(period=describeMonths(months), nextPeriod=describeMonths(nextMonths))
+        return Answer(text, syncOfferMonths=nextMonths)
 
     @staticmethod
     def _toLlmAttachment(upload: ChatUpload) -> LlmAttachment:

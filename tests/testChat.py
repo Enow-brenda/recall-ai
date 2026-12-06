@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.database import database
+from app.modules.accounts.repositories.connectedAccountRepository import ConnectedAccountRepository
 from app.modules.chat.services.llmService import LlmQuotaLimitedError, LlmService
 from app.modules.mail.models.email import Email
 from app.modules.users.repositories.userRepository import UserRepository
@@ -104,3 +105,18 @@ def testConversationsBelongToTheirOwner(client, fakeLlm):
     assert client.delete(f"/api/conversations/{conversation['id']}", headers=stranger.headers).status_code == 404
     assert client.delete(f"/api/conversations/{conversation['id']}", headers=owner.headers).status_code == 200
     assert client.get("/api/conversations", headers=owner.headers).json()["data"] == []
+
+
+def testNothingFoundOffersToSearchFurtherBackUpToTwoYears(client, fakeLlm):
+    user = createUser()
+    with database.sessionScope() as session:
+        accountId = createGmailAccount(session, user.id, user.email).id
+    first = ask(client, user, "where is my passport?").json()["data"]["message"]
+    assert "last 6 months" in first["content"] and "last year" in first["content"]
+    assert first["sync_offer_months"] == 12
+
+    with database.sessionScope() as session:
+        ConnectedAccountRepository(session).findById(accountId).sync_months = 24
+    last = ask(client, user, "where is my passport?").json()["data"]["message"]
+    assert "last 2 years" in last["content"]
+    assert last["sync_offer_months"] is None

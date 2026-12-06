@@ -75,6 +75,10 @@ export interface AccountSummary {
   display_label: string
   is_active: boolean
   connected_at: ISOString
+  sync_months: number
+  synced_since: ISOString | null
+  is_syncing: boolean
+  sync_error: string | null
 }
 
 /* ------------------------------------------------------------------ */
@@ -121,6 +125,7 @@ export interface ChatMessage {
   attachments?: Attachment[]
   created_at: ISOString
   edited_at?: ISOString | null
+  sync_offer_months?: number | null
 }
 
 export interface ChatRequest {

@@ -75,6 +75,7 @@ class FakeGmailMessage:
     attachmentText: str = "quarterly numbers inside"
     headers: dict = field(default_factory=dict)
     labels: list[str] | None = None
+    ageDays: int = 1  # how long ago it arrived, for after:/before: searches
 
 
 class FakeGmailApi:
@@ -87,6 +88,7 @@ class FakeGmailApi:
         self.historyId = historyId
         self.watchRequests: list[dict] = []
         self.listCalls = 0
+        self.listQueries: list[str] = []
 
     # resource navigation
     def users(self):
@@ -106,11 +108,14 @@ class FakeGmailApi:
         if "startHistoryId" in kwargs:
             return _Call({"history": self.historyRecords, "historyId": self.historyId})
         self.listCalls += 1
+        query = kwargs.get("q", "")
+        self.listQueries.append(query)
+        matching = [messageId for messageId in self.order if self._matches(self.messageById[messageId], query)]
         pageSize = kwargs.get("maxResults", 100)
         start = int(kwargs.get("pageToken") or 0)
-        page = self.order[start : start + pageSize]
+        page = matching[start : start + pageSize]
         result = {"messages": [{"id": messageId} for messageId in page]}
-        if start + pageSize < len(self.order):
+        if start + pageSize < len(matching):
             result["nextPageToken"] = str(start + pageSize)
         return _Call(result)
 
@@ -131,6 +136,18 @@ class FakeGmailApi:
         if message.labels is not None:
             result["labelIds"] = message.labels
         return _Call(result)
+
+    @staticmethod
+    def _matches(message: FakeGmailMessage, query: str) -> bool:
+        """Understands the after:/before: (epoch seconds) terms the sync sends."""
+        import time
+
+        arrived = time.time() - message.ageDays * 86_400
+        for term in query.split():
+            name, _, value = term.partition(":")
+            if (name == "after" and arrived <= int(value)) or (name == "before" and arrived >= int(value)):
+                return False
+        return True
 
     def getProfile(self, **kwargs):
         return _Call({"historyId": self.historyId, "emailAddress": "user@example.com"})

@@ -8,6 +8,7 @@ import { usePreferences } from '../context/PreferencesContext'
 import { BotAvatar } from './Logo'
 import { Icon } from './Icon'
 import { Spinner } from './Controls'
+import { SyncingEnvelope } from './SyncingEnvelope'
 import { DeleteMessageModal } from './modals/DeleteMessageModal'
 import { formatFileSize, fullMessageTime, shortMessageTime } from './messageTime'
 
@@ -185,6 +186,8 @@ export function ChatMessage({ message, isLast = false }: ChatMessageProps) {
           </p>
         )}
 
+        {message.syncOfferMonths !== null && isLast && <SearchBackOffer answerId={message.id} months={message.syncOfferMonths} />}
+
         <ActionBar alwaysVisible={isLast} align="start">
           {content.trim() && <CopyButton text={content.replace(CITE_RE, '')} />}
           <ActionButton icon="refresh" label={t.chat.retry} onClick={() => void chat.retryAnswer(message.id)} disabled={busy} />
@@ -193,6 +196,52 @@ export function ChatMessage({ message, isLast = false }: ChatMessageProps) {
         </ActionBar>
       </div>
       {deleteModal}
+    </div>
+  )
+}
+
+/** Nothing was found in the synced months: offer to sync further back and ask again. */
+function SearchBackOffer({ answerId, months }: { answerId: string; months: number }) {
+  const { t } = usePreferences()
+  const chat = useChat()
+  const [failed, setFailed] = useState(false)
+  const period = t.chat.period(months)
+
+  if (chat.searchingBack?.answerId === answerId) {
+    return (
+      <p className="m-0 flex items-center gap-3 rounded-2xl border border-line bg-surface px-3.5 py-2.5 text-[13.5px] text-sub" role="status">
+        <SyncingEnvelope size={34} className="shrink-0 text-ink" />
+        {t.chat.searchingBack(period)}
+      </p>
+    )
+  }
+
+  const start = async () => {
+    setFailed(false)
+    try {
+      await chat.searchFurtherBack(answerId, months)
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button
+        type="button"
+        onClick={() => void start()}
+        disabled={chat.streaming || chat.searchingBack !== null}
+        className="flex h-[38px] items-center gap-2 rounded-full bg-accent px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
+      >
+        <Icon name="history" size={17} />
+        {t.chat.searchBack(period)}
+      </button>
+      {failed && (
+        <p className="m-0 flex items-center gap-1.5 text-[13px] text-danger">
+          <Icon name="error" size={15} />
+          {t.chat.searchBackFailed}
+        </p>
+      )}
     </div>
   )
 }

@@ -9,6 +9,10 @@ from app.core.database import ModelBase
 from app.modules.accounts.models.oauthCredentials import OAuthCredentials
 from app.modules.accounts.models.provider import Provider
 
+DEFAULT_SYNC_MONTHS = 6
+SYNC_MONTHS_STEP = 6
+MAX_SYNC_MONTHS = 24
+
 
 class ConnectedAccount(ModelBase):
     """An inbox (or other source) a user connected to Recall."""
@@ -27,6 +31,10 @@ class ConnectedAccount(ModelBase):
     history_id: Mapped[str | None] = mapped_column(String(32))
     # When the Gmail push watch lapses unless renewed.
     watch_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # How many months back the user wants mail synced (grows in steps on request).
+    sync_months: Mapped[int] = mapped_column(default=DEFAULT_SYNC_MONTHS, server_default=text(str(DEFAULT_SYNC_MONTHS)))
+    # Oldest date the mailbox is synced back to; None until the first sync.
+    synced_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     provider: Mapped[Provider] = relationship()
 

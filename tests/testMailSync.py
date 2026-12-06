@@ -112,3 +112,62 @@ def testEmbeddingsAreBatchedPerChunk(gmail, monkeypatch):
         emails = EmailRepository(session).listForAccount(accountId)
         assert all(email.embedding is not None for email in emails)
         assert all(attachment.embedding is not None for email in emails for attachment in email.attachments)
+
+
+def testFirstSyncOnlyReadsTheLastSixMonths(gmail, monkeypatch):
+    api = FakeGmailApi(
+        [
+            FakeGmailMessage("recent", "Recent", attachmentName=None, ageDays=30),
+            FakeGmailMessage("old", "Old", attachmentName=None, ageDays=300),
+        ]
+    )
+    monkeypatch.setattr(gmailApiFactory, "build", lambda *args, **kwargs: api)
+    _, accountId = newAccount()
+
+    assert syncAccount(accountId) == 1
+    with database.sessionScope() as session:
+        assert [email.external_id for email in EmailRepository(session).listForAccount(accountId)] == ["recent"]
+        assert ConnectedAccountRepository(session).findById(accountId).synced_since is not None
+
+
+def testWideningTheWindowFetchesTheOlderMonthsOnly(gmail, monkeypatch):
+    api = FakeGmailApi(
+        [
+            FakeGmailMessage("recent", "Recent", attachmentName=None, ageDays=30),
+            FakeGmailMessage("lastYear", "Last year", attachmentName=None, ageDays=300),
+            FakeGmailMessage("ancient", "Ancient", attachmentName=None, ageDays=500),
+        ]
+    )
+    monkeypatch.setattr(gmailApiFactory, "build", lambda *args, **kwargs: api)
+    _, accountId = newAccount()
+    syncAccount(accountId)
+    with database.sessionScope() as session:
+        ConnectedAccountRepository(session).findById(accountId).sync_months = 12
+
+    assert syncAccount(accountId) == 1
+    assert " before:" in api.listQueries[-1]
+    with database.sessionScope() as session:
+        stored = {email.external_id for email in EmailRepository(session).listForAccount(accountId)}
+    assert stored == {"recent", "lastYear"}
+    assert syncAccount(accountId) == 0  # nothing left to widen
+
+
+def testMissingGmailPermissionIsReportedWithoutRetrying(gmail, monkeypatch):
+    from googleapiclient.errors import HttpError
+    from httplib2 import Response
+
+    def refuse(**kwargs):
+        raise HttpError(Response({"status": 403}), b'{"error": {"message": "Request had insufficient authentication scopes."}}')
+
+    monkeypatch.setattr(gmail, "getProfile", refuse)
+    _, accountId = newAccount()
+    with pytest.raises(InvalidRequestError, match="Read your email"):
+        syncAccount(accountId)
+
+
+def testMalformedLinkDoesNotStopTheSync(gmail):
+    gmail.messageById["m1"].body = "Broken https://[oops and fine https://studio.co/ok"
+    user, accountId = newAccount()
+    assert syncAccount(accountId) == 2
+    with database.sessionScope() as session:
+        assert UserRepository(session).countLinks(user.id) == 2  # m1's good link and m2's link

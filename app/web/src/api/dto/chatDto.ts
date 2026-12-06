@@ -102,6 +102,8 @@ export class ChatMessageDto {
   readonly createdAt: Date
   readonly attachments: AttachmentDto[]
   readonly editedAt: Date | null
+  /** An answer that found nothing: how many months back Recall offers to search next. */
+  readonly syncOfferMonths: number | null
 
   constructor(
     id: string,
@@ -113,6 +115,7 @@ export class ChatMessageDto {
     createdAt: Date,
     attachments: AttachmentDto[] = [],
     editedAt: Date | null = null,
+    syncOfferMonths: number | null = null,
   ) {
     this.id = id
     this.conversationId = conversationId
@@ -123,6 +126,7 @@ export class ChatMessageDto {
     this.createdAt = createdAt
     this.attachments = attachments
     this.editedAt = editedAt
+    this.syncOfferMonths = syncOfferMonths
   }
 
   static fromJson(json: unknown, path = '$'): ChatMessageDto {
@@ -137,6 +141,7 @@ export class ChatMessageDto {
       r.date('created_at'),
       r.optionalList('attachments', AttachmentDto.fromJson),
       r.optionalDate('edited_at'),
+      r.optionalNumber('sync_offer_months'),
     )
   }
 
@@ -150,7 +155,7 @@ export class ChatMessageDto {
   }
 
   withStatus(status: MessageStatus): ChatMessageDto {
-    return new ChatMessageDto(this.id, this.conversationId, this.direction, this.content, status, this.sources, this.createdAt, this.attachments, this.editedAt)
+    return new ChatMessageDto(this.id, this.conversationId, this.direction, this.content, status, this.sources, this.createdAt, this.attachments, this.editedAt, this.syncOfferMonths)
   }
 
   /** The same question with new text, shown while the server answers it again. */

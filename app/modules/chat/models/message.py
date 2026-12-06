@@ -47,6 +47,8 @@ class Message(ModelBase):
     )
 
     sources: Mapped[list | None] = mapped_column(JSONB)  # assistant turns only, see getSources()
+    # Assistant turns that found nothing: how many months back Recall offers to search next.
+    sync_offer_months: Mapped[int | None]
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION))  # reserved
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
